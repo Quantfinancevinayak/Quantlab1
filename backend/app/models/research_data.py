@@ -61,6 +61,54 @@ class HistoricalPrice(Base):
     security: Mapped[Security] = relationship(back_populates="prices")
 
 
+class DailyIndicatorSnapshot(Base):
+    """Fixed-default indicator values calculated from each day's stored OHLCV bar."""
+    __tablename__ = "daily_indicator_snapshots"
+    __table_args__ = (
+        UniqueConstraint("security_id", "date", name="uq_indicator_snapshot_security_date"),
+        Index("ix_indicator_snapshots_date_security", "date", "security_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    security_id: Mapped[int] = mapped_column(ForeignKey("securities.id", ondelete="CASCADE"), index=True)
+    date: Mapped[date] = mapped_column(Date, nullable=False)
+    open: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
+    high: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
+    low: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
+    close: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
+    adjusted_close: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
+    volume: Mapped[Decimal | None] = mapped_column(Numeric(24, 4))
+    daily_return: Mapped[Decimal | None] = mapped_column(Numeric(20, 12))
+    sma: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    ema: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    wma: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    rsi: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    macd: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    atr: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    keltner: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    supertrend: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    ichimoku: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    bollinger: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    roc: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    volume_sma: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    momentum: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    stochastic_rsi: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    vwap: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    mfi: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    cmf: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    accumulation_distribution: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    obv: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    cci: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    williams_r: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    stochastic: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    historical_volatility: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    parkinson_volatility: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    relative_strength: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    adx: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    calculation_version: Mapped[str] = mapped_column(String(32), nullable=False, default="default-v1")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class CorporateAction(Base):
     __tablename__ = "corporate_actions"
     __table_args__ = (

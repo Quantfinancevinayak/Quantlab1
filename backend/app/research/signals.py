@@ -5,7 +5,7 @@ from typing import Callable
 
 import pandas as pd
 
-from app.research.indicators import IndicatorEngine, _columns
+from app.research.indicators import INDICATORS, IndicatorEngine, _columns
 from app.schemas.strategy import (
     Comparison,
     Condition,
@@ -23,7 +23,7 @@ class SignalSet:
     exits: pd.Series
 
 
-def _operand_values(operand, data: pd.DataFrame, engine: IndicatorEngine, benchmark_close):
+def _operand_values(operand, data: pd.DataFrame, engine: IndicatorEngine, benchmark_close, indicator_values=None):
     if isinstance(operand, ConstantOperand):
         return pd.Series(operand.value, index=data.index, dtype=float)
     if isinstance(operand, PriceOperand):
@@ -31,6 +31,10 @@ def _operand_values(operand, data: pd.DataFrame, engine: IndicatorEngine, benchm
             raise ValueError(f"Price field not present in input data: {operand.field}")
         return data[operand.field]
     if isinstance(operand, IndicatorOperand):
+        cached = indicator_values.get(operand.name) if indicator_values is not None else None
+        defaults = INDICATORS[operand.name][1]
+        if cached is not None and {**defaults, **operand.parameters} == defaults:
+            return cached.reindex(data.index)
         return engine.calculate(data, operand.name, operand.parameters, benchmark_close)
     raise TypeError(f"Unsupported rule operand: {type(operand).__name__}")
 
@@ -40,11 +44,12 @@ def evaluate_condition(
     data: pd.DataFrame,
     engine: IndicatorEngine | None = None,
     benchmark_close: pd.Series | None = None,
+    indicator_values: dict[str, pd.Series] | None = None,
 ) -> pd.Series:
     """Use only the current and prior observations; comparisons never look ahead."""
     engine = engine or IndicatorEngine()
-    left = _operand_values(condition.left, data, engine, benchmark_close)
-    right = _operand_values(condition.right, data, engine, benchmark_close)
+    left = _operand_values(condition.left, data, engine, benchmark_close, indicator_values)
+    right = _operand_values(condition.right, data, engine, benchmark_close, indicator_values)
     operations: dict[Comparison, Callable] = {
         Comparison.GREATER: lambda a, b: a > b,
         Comparison.GREATER_EQUAL: lambda a, b: a >= b,
@@ -62,12 +67,13 @@ def evaluate_rules(
     prices: pd.DataFrame,
     engine: IndicatorEngine | None = None,
     benchmark_close: pd.Series | None = None,
+    indicator_values: dict[str, pd.Series] | None = None,
 ) -> pd.Series:
     data = _columns(prices)
     if not data.index.is_monotonic_increasing or not data.index.is_unique:
         raise ValueError("Price index must be unique and sorted in ascending time order")
     signals = [
-        evaluate_condition(condition, data, engine, benchmark_close)
+        evaluate_condition(condition, data, engine, benchmark_close, indicator_values)
         for condition in rules.conditions
     ]
     combined = signals[0]
@@ -80,9 +86,10 @@ def generate_signals(
     strategy: StrategyDefinition,
     prices: pd.DataFrame,
     benchmark_close: pd.Series | None = None,
+    indicator_values: dict[str, pd.Series] | None = None,
 ) -> SignalSet:
     engine = IndicatorEngine()
     return SignalSet(
-        entries=evaluate_rules(strategy.entry, prices, engine, benchmark_close),
-        exits=evaluate_rules(strategy.exit, prices, engine, benchmark_close),
+        entries=evaluate_rules(strategy.entry, prices, engine, benchmark_close, indicator_values),
+        exits=evaluate_rules(strategy.exit, prices, engine, benchmark_close, indicator_values),
     )

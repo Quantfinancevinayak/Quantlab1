@@ -150,7 +150,8 @@ def test_split_adjusted_history_is_restored_then_share_quantity_is_split():
     result = run_backtest(
         strategy,
         {"ABC": frame},
-        BacktestRequest(strategy_id=1, start_date=date(2024, 12, 30), end_date=date(2025, 1, 3)),
+        BacktestRequest(strategy_id=1, start_date=date(2024, 12, 30), end_date=date(2025, 1, 3),
+                        persist_daily_positions=True),
         actions_by_symbol={"ABC": [CorporateActionEvent(date(2025, 1, 3), "SPLIT", 2)]},
     )
 

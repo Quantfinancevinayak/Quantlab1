@@ -1,13 +1,14 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import DataImport, HistoricalPrice, IndexConstituent, Security
+from app.models import DailyIndicatorSnapshot, DataImport, HistoricalPrice, IndexConstituent, Security
 
 
 def get_data_status(session: Session) -> dict:
     return {
         "security_count": session.scalar(select(func.count()).select_from(Security)) or 0,
         "price_row_count": session.scalar(select(func.count()).select_from(HistoricalPrice)) or 0,
+        "indicator_snapshot_count": session.scalar(select(func.count()).select_from(DailyIndicatorSnapshot)) or 0,
         "price_coverage": [
             {"symbol": symbol, "first_date": first.isoformat(), "last_date": last.isoformat(), "rows": count}
             for symbol, first, last, count in session.execute(

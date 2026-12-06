@@ -11,6 +11,13 @@ SEED_PATH = Path(__file__).resolve().parents[2] / "data" / "universes" / "nifty5
 SEED_NAME = "NIFTY500_USER_SEED"
 
 
+def seed_symbols() -> list[str]:
+    symbols = pd.read_csv(SEED_PATH, usecols=["symbol"])["symbol"].astype(str).str.upper().tolist()
+    if len(symbols) != len(set(symbols)):
+        raise RuntimeError("Seed universe contains duplicate symbols")
+    return symbols
+
+
 @dataclass(frozen=True)
 class ResolvedUniverse:
     name: str
@@ -31,7 +38,5 @@ def resolve_universe(selection: UniverseSelection) -> ResolvedUniverse:
         return ResolvedUniverse(selection.name, selection.version, symbols, "custom", "user_defined", selection.survivorship_biased)
     if selection.name != SEED_NAME:
         raise ValueError(f"Unknown current-constituent seed universe: {selection.name}")
-    symbols = pd.read_csv(SEED_PATH, usecols=["symbol"])["symbol"].astype(str).str.upper().tolist()
-    if len(symbols) != len(set(symbols)):
-        raise RuntimeError("Seed universe contains duplicate symbols")
+    symbols = seed_symbols()
     return ResolvedUniverse(SEED_NAME, selection.version, symbols, "current_constituents", "incomplete_user_seed", True)

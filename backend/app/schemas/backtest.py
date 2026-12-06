@@ -35,6 +35,7 @@ class BacktestRequest(BaseModel):
     allow_fractional_shares: bool = False
     prices_split_adjusted: bool = True
     liquidate_at_end: bool = False
+    persist_daily_positions: bool = False
     transaction_costs: TransactionCostConfig = Field(default_factory=TransactionCostConfig)
 
     @model_validator(mode="after")
@@ -48,7 +49,7 @@ class BacktestRunResponse(BaseModel):
     backtest_run_id: int
     status: str
     universe: str
-    data_warnings: list[str]
+    data_warnings: list[str] = Field(default_factory=list)
 
 
 class BacktestDetail(BaseModel):

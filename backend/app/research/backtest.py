@@ -196,8 +196,15 @@ def run_backtest(
     actions_by_symbol: dict[str, list[CorporateActionEvent]] | None = None,
     prices_split_adjusted: bool = True,
     universe_by_date: dict[date, set[str]] | None = None,
+    persist_daily_positions: bool | None = None,
+    indicator_values_by_symbol: dict[str, pd.DataFrame] | None = None,
+    selected_by_date: dict[date, set[str]] | None = None,
+    rebalance_dates_override: set[date] | None = None,
+    calendar_override: list[date] | None = None,
 ) -> BacktestOutput:
     """Simulate long-only positions. Signals at close t can fill no earlier than open t+1."""
+    if persist_daily_positions is None:
+        persist_daily_positions = request.persist_daily_positions
     if not prices_by_symbol:
         raise ValueError("At least one symbol with daily prices is required")
     prices = {
@@ -218,17 +225,23 @@ def run_backtest(
     if prices_split_adjusted:
         prices = _restore_split_price_basis(prices, actions_by_symbol)
     signals = {
-        symbol: generate_signals(strategy, frame, benchmark_close)
+        symbol: generate_signals(
+            strategy, frame, benchmark_close,
+            indicator_values={
+                str(name): values
+                for name, values in indicator_values_by_symbol.get(symbol, pd.DataFrame()).items()
+            } if indicator_values_by_symbol and symbol in indicator_values_by_symbol else None,
+        )
         for symbol, frame in prices.items()
     }
     history_calendar = sorted(set().union(*(set(frame.index) for frame in prices.values())))
-    calendar = sorted(set().union(*(
+    calendar = sorted(set(calendar_override) if calendar_override is not None else set().union(*(
         set(frame.index[(frame.index >= request.start_date) & (frame.index <= request.end_date)])
         for frame in prices.values()
     )))
     if len(calendar) < 2:
         raise ValueError("Backtest requires at least two trading sessions")
-    rebalance_dates = _rebalance_dates(history_calendar, request.rebalance_frequency)
+    rebalance_dates = rebalance_dates_override or _rebalance_dates(history_calendar, request.rebalance_frequency)
     warnings: list[str] = []
     if strategy.universe.survivorship_biased:
         warnings.append("Universe is survivorship-biased current membership.")
@@ -341,6 +354,8 @@ def run_backtest(
             for symbol in prices:
                 if symbol not in eligible_symbols:
                     continue
+                if selected_by_date is not None and symbol not in selected_by_date.get(decision_date, set()):
+                    continue
                 entry = signals[symbol].entries
                 exiting = signals[symbol].exits
                 if decision_date in entry.index and bool(entry.loc[decision_date]) and not bool(exiting.loc[decision_date]):
@@ -415,16 +430,17 @@ def run_backtest(
         if equity < -1e-6:
             raise RuntimeError(f"Portfolio cash/equity became negative on {day}")
         daily_rows.append({"date": day, "portfolio_value": equity})
-        for symbol, quantity in sorted(holdings.items()):
-            price = last_close.get(symbol)
-            if price is None or price <= 0:
-                continue
-            position_rows.append({
-                "date": day, "symbol": symbol, "quantity": quantity,
-                "entry_price": average_cost.get(symbol, price),
-                "market_value": quantity * price,
-                "portfolio_weight": quantity * price / equity if equity > 0 else 0.0,
-            })
+        if persist_daily_positions:
+            for symbol, quantity in sorted(holdings.items()):
+                price = last_close.get(symbol)
+                if price is None or price <= 0:
+                    continue
+                position_rows.append({
+                    "date": day, "symbol": symbol, "quantity": quantity,
+                    "entry_price": average_cost.get(symbol, price),
+                    "market_value": quantity * price,
+                    "portfolio_weight": quantity * price / equity if equity > 0 else 0.0,
+                })
 
     final_day = calendar[-1]
     if final_day in rebalance_dates and any(

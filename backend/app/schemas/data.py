@@ -9,6 +9,18 @@ class PriceDownloadRequest(BaseModel):
     end_date: date | None = None
 
 
+class UniverseDownloadRequest(BaseModel):
+    start_date: date
+    end_date: date
+    benchmark_symbol: str | None = "^NSEI"
+
+
+class ImportJobResponse(BaseModel):
+    import_id: int
+    status: str
+    symbol_count: int
+
+
 class ImportResponse(BaseModel):
     import_id: int
     status: str

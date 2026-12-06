@@ -4,6 +4,7 @@ from app.models.research_data import (  # noqa: F401
     CorporateAction,
     DataImport,
     DailyPortfolioReturn,
+    DailyIndicatorSnapshot,
     HistoricalPrice,
     IndexConstituent,
     PortfolioPosition,
