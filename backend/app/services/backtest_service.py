@@ -173,35 +173,36 @@ def run_and_persist_backtest(
         else:
             warnings.append(f"No stored prices for benchmark {payload.benchmark_symbol}.")
 
-    # Evaluate the strategy on complete, date-bounded price histories. Loading only formation
-    # dates makes rolling indicators and custom parameters incorrect (and breaks crosses).
-    screen_rows = session.execute(
-        select(HistoricalPrice.security_id, HistoricalPrice.date, HistoricalPrice.open,
-               HistoricalPrice.high, HistoricalPrice.low, HistoricalPrice.close,
-               HistoricalPrice.adjusted_close, HistoricalPrice.volume)
-        .where(HistoricalPrice.security_id.in_(security_ids), HistoricalPrice.date >= query_start,
+    # Pull the requested history window once, then calculate each symbol's signals
+    # once. The former implementation repeated this query and indicator generation
+    # for every rebalance date, which dominated multi-year backtest runtime.
+    selected_by_date: dict[date, set[str]] = {}
+    screen_symbols: set[str] = set()
+    signal_rows = session.scalars(
+        select(HistoricalPrice)
+        .where(HistoricalPrice.security_id.in_(security_ids),
+               HistoricalPrice.date >= query_start,
                HistoricalPrice.date <= payload.end_date)
         .order_by(HistoricalPrice.security_id, HistoricalPrice.date)
     ).yield_per(10_000)
-    screen_signals = {}
-    screen_symbols = set()
+    signal_maps: dict[str, tuple[pd.Series, pd.Series]] = {}
     try:
-        for security_id, rows in groupby(screen_rows, key=lambda row: row.security_id):
+        for security_id, rows in groupby(signal_rows, key=lambda row: row.security_id):
             symbol = symbol_by_id.get(security_id)
             if symbol is None:
                 continue
+            screen_symbols.add(symbol)
             frame = _frame(list(rows))
             frame.index = [day.date() for day in frame.index]
-            screen_signals[symbol] = generate_signals(strategy, frame, benchmark)
-            screen_symbols.add(symbol)
+            signals = generate_signals(strategy, frame, benchmark)
+            signal_maps[symbol] = (signals.entries, signals.exits)
     finally:
-        screen_rows.close()
-    if not screen_signals:
+        signal_rows.close()
+    if not screen_symbols:
         raise ValueError("No stored daily prices are available for the requested universe and date range")
     no_prices = sorted(set(security_by_symbol) - screen_symbols)
     if no_prices:
         warnings.append(f"{len(no_prices)} universe securities have no stored daily prices.")
-
     if selection.mode == "point_in_time":
         allowed_by_date = {}
         for formation_date in formation_dates:
@@ -218,16 +219,15 @@ def run_and_persist_backtest(
             if not allowed_by_date[formation_date]:
                 warnings.append(f"No point-in-time members for {selection.name} at {formation_date}.")
 
-    selected_by_date: dict[date, set[str]] = {}
-    for formation_date in formation_dates:
+    for formation_date in sorted(formation_dates):
         eligible = allowed_by_date.get(formation_date, screen_symbols) if allowed_by_date is not None else screen_symbols
         selected_by_date[formation_date] = {
             symbol for symbol in eligible
-            if symbol in screen_signals
-            and formation_date in screen_signals[symbol].entries.index
-            and bool(screen_signals[symbol].entries.loc[formation_date])
-            and not bool(screen_signals[symbol].exits.loc[formation_date])
+            if symbol in signal_maps
+            and bool(signal_maps[symbol][0].get(formation_date, False))
+            and not bool(signal_maps[symbol][1].get(formation_date, False))
         }
+
     selected_symbols = set().union(*selected_by_date.values()) if selected_by_date else set()
     if not selected_symbols:
         # Keep the run/calendar valid for a strategy that has no qualifying stocks.

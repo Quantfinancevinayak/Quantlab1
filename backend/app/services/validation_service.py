@@ -297,16 +297,24 @@ def execute_pbo(session: Session, payload: PBORequest) -> ValidationRun:
         raise ValueError("n_blocks cannot exceed the common return sample count")
     if min(map(len, blocks)) < 2:
         raise ValueError("Each PBO block needs at least two observations to estimate Sharpe")
+
+    def block_sharpe(run_id: int, block: np.ndarray) -> float:
+        score = summarize_returns(returns.iloc[block][str(run_id)])["sharpe"]
+        return float(score) if score is not None else 0.0
+
     scores = pd.DataFrame(
         {
-            run_id: [summarize_returns(returns.iloc[block][str(run_id)])["sharpe"] for block in blocks]
+            str(run_id): [block_sharpe(run_id, block) for block in blocks]
             for run_id in payload.backtest_run_ids
         },
-        index=[str(run_id) for run_id in payload.backtest_run_ids],
-    )
+        index=range(payload.n_blocks),
+    ).T
     results = probability_of_backtest_overfitting(scores)
     results["n_blocks"] = payload.n_blocks
-    results["method_note"] = "CSCV PBO uses the saved candidate strategies as trials and symmetric contiguous time-block partitions."
+    results["method_note"] = (
+        "CSCV PBO uses saved candidate strategies as trials and symmetric contiguous time-block partitions. "
+        "A flat block with undefined Sharpe receives a neutral score of 0."
+    )
     return _save(session, "pbo", payload.backtest_run_ids, payload.model_dump(mode="json"), results)
 
 

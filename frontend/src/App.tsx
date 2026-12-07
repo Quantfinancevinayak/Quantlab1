@@ -1,11 +1,18 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Activity, ArrowUpRight, BarChart3, BookOpen, Boxes, ChevronDown, CircleHelp, Clock3, Database, FileChartColumn, FlaskConical, LayoutDashboard, LineChart, LoaderCircle, RefreshCw, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, WalletCards } from 'lucide-react'
+import { Activity, ArrowUpRight, BarChart3, BookOpen, Boxes, ChevronDown, CircleHelp, Clock3, Database, FileChartColumn, FlaskConical, LayoutDashboard, LineChart, LoaderCircle, Plus, RefreshCw, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, WalletCards, X, Command, ChevronRight } from 'lucide-react'
 
 const EquityChart = lazy(() => import('./EquityChart'))
 
 const API = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 type Page = 'Overview' | 'Strategy Builder' | 'Backtest Results' | 'Walk-Forward' | 'Validation Lab' | 'Compare'
 type AnyRecord = Record<string, any>
+type RuleDraft = { indicator: string; operator: string; threshold: number; parameters: string }
+
+const RULE_OPERATORS = [
+  ['crosses_above', 'Crosses above'], ['>', 'Is greater than'], ['>=', 'Is at least'],
+  ['crosses_below', 'Crosses below'], ['<', 'Is less than'], ['<=', 'Is at most'],
+]
+const starterRule = (indicator: string, operator: string, threshold: number): RuleDraft => ({ indicator, operator, threshold, parameters: '{"period":14}' })
 
 async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`${API}${path}`, {
@@ -29,18 +36,54 @@ const navigation: { label: Page; icon: typeof LayoutDashboard; section: string }
   { label: 'Compare', icon: BarChart3, section: 'RESEARCH' },
 ]
 
+function ParameterEditor({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  let parameters: Record<string, string | number> = {}
+  try { parameters = JSON.parse(value) as Record<string, string | number> } catch { /* A short inline message below explains invalid input. */ }
+  const update = (key: string, next: string | number, numeric: boolean) => onChange(JSON.stringify({
+    ...parameters, [key]: numeric ? Number(next) : next,
+  }))
+  if (!Object.keys(parameters).length) return <div className="parameter-empty">No extra parameters for this indicator.</div>
+  return <div className="parameter-grid">{Object.entries(parameters).map(([key, current]) => <label className="parameter-field" key={key}>
+    <span>{key.replace(/_/g, ' ')}</span><input className="text-input" type={typeof current === 'number' ? 'number' : 'text'} step={typeof current === 'number' && !Number.isInteger(current) ? '0.1' : '1'} value={current}
+      onChange={(event) => update(key, typeof current === 'number' ? event.target.value : event.target.value, typeof current === 'number')} />
+  </label>)}</div>
+}
+
+function RuleGroupEditor({ title, subtitle, tone, rules, logic, definitions, onRulesChange, onLogicChange }: {
+  title: string; subtitle: string; tone: 'entry' | 'exit'; rules: RuleDraft[]; logic: string;
+  definitions: AnyRecord[]; onRulesChange: (rules: RuleDraft[]) => void; onLogicChange: (logic: string) => void;
+}) {
+  const updateRule = (index: number, patch: Partial<RuleDraft>) => onRulesChange(rules.map((rule, i) => i === index ? { ...rule, ...patch } : rule))
+  const setIndicator = (index: number, name: string) => {
+    const definition = definitions.find((item) => item.name === name)
+    updateRule(index, { indicator: name, parameters: JSON.stringify(definition?.default_parameters ?? {}) })
+  }
+  return <section className={`rule-card ${tone}-rule`}>
+    <div className="rule-card-heading"><span className="rule-icon"><ArrowUpRight size={16} /></span><div><strong>{title}</strong><small>{subtitle}</small></div><span className={`rule-badge ${tone === 'exit' ? 'exit-badge' : ''}`}>{tone === 'entry' ? 'BUY' : 'SELL'}</span></div>
+    <div className="rule-group-toolbar"><span>Combine conditions</span><div className="logic-toggle" role="group" aria-label={`${title} condition logic`}>
+      {(['AND', 'OR']).map((value) => <button type="button" key={value} className={logic === value ? 'selected' : ''} aria-pressed={logic === value} onClick={() => onLogicChange(value)}>{value}</button>)}
+    </div></div>
+    <div className="rule-conditions">{rules.map((rule, index) => <div className="rule-condition-card" key={`${tone}-${index}`}>
+      <div className="condition-title"><span>CONDITION {index + 1}</span>{rules.length > 1 && <button type="button" className="icon-button remove-condition" aria-label={`Remove condition ${index + 1}`} onClick={() => onRulesChange(rules.filter((_, i) => i !== index))}><Trash2 size={14} /></button>}</div>
+      <label className="field-label">INDICATOR<select className="text-input" value={rule.indicator} onChange={(event) => setIndicator(index, event.target.value)}>{definitions.map((item) => <option value={item.name} key={item.name}>{item.name}</option>)}</select></label>
+      <div className="rule-condition-row"><label className="field-label">SIGNAL<select className="text-input" value={rule.operator} onChange={(event) => updateRule(index, { operator: event.target.value })}>{RULE_OPERATORS.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label><label className="field-label">VALUE<input className="text-input" type="number" step="any" value={rule.threshold} onChange={(event) => updateRule(index, { threshold: Number(event.target.value) })} /></label></div>
+      <div className="parameter-editor"><div className="parameter-heading">INDICATOR SETTINGS</div><ParameterEditor value={rule.parameters} onChange={(parameters) => updateRule(index, { parameters })} /></div>
+      {index < rules.length - 1 && <div className="logic-connector">{logic}</div>}
+    </div>)}</div>
+    <button type="button" className="add-condition" onClick={() => onRulesChange([...rules, starterRule('RSI', tone === 'entry' ? 'crosses_above' : 'crosses_below', tone === 'entry' ? 50 : 45)])}><Plus size={15} /> Add condition</button>
+  </section>
+}
+
 
 export default function App() {
   const [page, setPage] = useState<Page>('Overview')
   const [strategies, setStrategies] = useState<AnyRecord[]>([])
   const [runs, setRuns] = useState<AnyRecord[]>([])
   const [indicatorDefinitions, setIndicatorDefinitions] = useState<AnyRecord[]>([])
-  const [entryIndicator, setEntryIndicator] = useState('RSI')
-  const [exitIndicator, setExitIndicator] = useState('RSI')
-  const [entryThreshold, setEntryThreshold] = useState(50)
-  const [exitThreshold, setExitThreshold] = useState(45)
-  const [entryParameters, setEntryParameters] = useState('{"period":14}')
-  const [exitParameters, setExitParameters] = useState('{"period":14}')
+  const [entryLogic, setEntryLogic] = useState('AND')
+  const [exitLogic, setExitLogic] = useState('AND')
+  const [entryRules, setEntryRules] = useState<RuleDraft[]>([starterRule('RSI', 'crosses_above', 50)])
+  const [exitRules, setExitRules] = useState<RuleDraft[]>([starterRule('RSI', 'crosses_below', 45)])
   const [activeRun, setActiveRun] = useState<number | null>(null)
   const [equity, setEquity] = useState<AnyRecord[]>([])
   const [metrics, setMetrics] = useState<AnyRecord | null>(null)
@@ -48,54 +91,47 @@ export default function App() {
   const [rebalanceSelections, setRebalanceSelections] = useState<Record<string, string[]>>({})
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
-  const [dataImportJob, setDataImportJob] = useState<AnyRecord | null>(null)
+  const [dataStatus, setDataStatus] = useState<AnyRecord | null>(null)
   const [strategyName, setStrategyName] = useState('RSI momentum — Nifty 500 seed')
+  const [universeMode, setUniverseMode] = useState<'seed' | 'custom'>('seed')
+  const [customSymbols, setCustomSymbols] = useState('')
   const [runForm, setRunForm] = useState({ start_date: '2010-01-01', end_date: new Date().toISOString().slice(0, 10), initial_capital: 100000, rebalance_frequency: 'quarterly', benchmark_symbol: '^NSEI' })
   const [wfForm, setWfForm] = useState({ ids: '', train_size: 504, test_size: 126, step_size: 126, objective: 'sharpe' })
   const [wfResult, setWfResult] = useState<AnyRecord | null>(null)
-  const [validationRuns] = useState<AnyRecord[]>([])
+  const [validationRuns, setValidationRuns] = useState<AnyRecord[]>([])
   const [validationMethod, setValidationMethod] = useState('timeseries-cv')
   const [validationIds, setValidationIds] = useState('')
+  const [validationParameterPath, setValidationParameterPath] = useState('entry.conditions.0.right.value')
+  const [validationMetric, setValidationMetric] = useState('sharpe')
+  const [validationTrials, setValidationTrials] = useState(1)
   const [validationResult, setValidationResult] = useState<AnyRecord | null>(null)
   const [compareIds, setCompareIds] = useState('')
   const [compareRows, setCompareRows] = useState<AnyRecord[]>([])
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchActiveIndex, setSearchActiveIndex] = useState(0)
+  const [chartRange, setChartRange] = useState<'1Y' | '3Y' | 'ALL'>('ALL')
 
   const refresh = async () => {
-    const [strategyData, runData] = await Promise.allSettled([
-      api<AnyRecord[]>('/api/v1/strategies'), api<AnyRecord[]>('/api/v1/backtests'),
+    const [strategyData, runData, validationData] = await Promise.allSettled([
+      api<AnyRecord[]>('/api/v1/strategies'), api<AnyRecord[]>('/api/v1/backtests'), api<AnyRecord[]>('/api/v1/validation'),
     ])
     if (strategyData.status === 'fulfilled') setStrategies(strategyData.value)
     if (runData.status === 'fulfilled') setRuns(runData.value)
+    if (validationData.status === 'fulfilled') setValidationRuns(validationData.value)
     try { setIndicatorDefinitions(await api<AnyRecord[]>('/api/v1/indicators')) } catch { /* API status remains visible through the main actions. */ }
+    try { setDataStatus(await api<AnyRecord>('/api/v1/data/status')) } catch { /* Status is also available through API readiness. */ }
   }
 
   useEffect(() => { void refresh() }, [])
   useEffect(() => {
-    const importId = dataImportJob?.import_id
-    if (!importId || !['queued', 'running'].includes(dataImportJob.status)) return
-    let cancelled = false
-    let timeout: number | undefined
-    const poll = async () => {
-      try {
-        const latest = await api<AnyRecord>(`/api/v1/data/imports/${importId}`)
-        if (cancelled) return
-        setDataImportJob(latest)
-        if (['succeeded', 'partial', 'failed'].includes(latest.status)) {
-          const failedCount = latest.failed_symbol_count ?? latest.failed_symbols?.length ?? 0
-          setNotice(`Price import ${latest.status}: ${latest.succeeded_symbols}/${latest.symbol_count} symbols completed${failedCount ? `; ${failedCount} failed` : ''}.`)
-          await refresh()
-          return
-        }
-        setNotice(`Importing prices: ${latest.processed_symbols}/${latest.symbol_count} symbols (${latest.progress}%). Current: ${latest.current_symbol ?? 'preparing'}.`)
-        timeout = window.setTimeout(poll, 3000)
-      } catch (error) {
-        if (!cancelled) setNotice(`Could not check price import status: ${(error as Error).message}`)
-        timeout = window.setTimeout(poll, 5000)
-      }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setSearchOpen(true) }
+      if (event.key === 'Escape') setSearchOpen(false)
     }
-    void poll()
-    return () => { cancelled = true; if (timeout) window.clearTimeout(timeout) }
-  }, [dataImportJob?.import_id])
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
   useEffect(() => {
     if (activeRun === null) return
     let cancelled = false
@@ -132,6 +168,24 @@ export default function App() {
 
   const latestMetric = activeRun ? metrics : null
   const chartData: { date: string; value: number }[] = equity.map((row) => ({ date: row.date.slice(0, 10), value: row.portfolio_value }))
+  const rangeStart = chartData.length ? new Date(chartData[chartData.length - 1].date) : new Date()
+  if (chartRange === '1Y') rangeStart.setFullYear(rangeStart.getFullYear() - 1)
+  if (chartRange === '3Y') rangeStart.setFullYear(rangeStart.getFullYear() - 3)
+  const visibleChartData = chartRange === 'ALL' ? chartData : chartData.filter((point) => new Date(point.date) >= rangeStart)
+  const searchItems = [
+    ...navigation.map((item) => ({ label: item.label, detail: 'Navigate to page', action: () => { setPage(item.label); setSearchOpen(false) } })),
+    ...runs.slice(0, 10).map((run) => ({ label: `Backtest #${run.id}`, detail: `${run.start_date} → ${run.end_date} · ${run.status}`, action: () => { void loadRun(run.id); setSearchOpen(false) } })),
+  ].filter((item) => `${item.label} ${item.detail}`.toLowerCase().includes(searchQuery.toLowerCase()))
+  useEffect(() => {
+    if (!searchOpen) return
+    const onSearchKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowDown') { event.preventDefault(); setSearchActiveIndex((index) => Math.max(0, Math.min(index + 1, searchItems.length - 1))) }
+      if (event.key === 'ArrowUp') { event.preventDefault(); setSearchActiveIndex((index) => Math.max(index - 1, 0)) }
+      if (event.key === 'Enter' && searchItems[searchActiveIndex]) { event.preventDefault(); searchItems[searchActiveIndex].action() }
+    }
+    window.addEventListener('keydown', onSearchKeyDown)
+    return () => window.removeEventListener('keydown', onSearchKeyDown)
+  }, [searchOpen, searchItems, searchActiveIndex])
   const groupedNavigation = ['WORKSPACE', 'RESEARCH']
 
   const saveAndRun = async () => {
@@ -139,19 +193,24 @@ export default function App() {
     try {
       const dataStatus = await api<AnyRecord>('/api/v1/data/status')
       if (!dataStatus.price_row_count) {
-        throw new Error('No historical prices are stored in PostgreSQL yet. Import price history through /api/v1/data/download or /api/v1/data/prices/import, then run the backtest again.')
+        throw new Error('The shared market-data database has no stored prices yet. Ask the workspace operator to load the research dataset.')
       }
+      const symbols = [...new Set(customSymbols.split(',').map((symbol) => symbol.trim().toUpperCase()).filter(Boolean))]
+      if (universeMode === 'custom' && !symbols.length) throw new Error('Add at least one ticker for the custom universe.')
       const saved = await api<AnyRecord>('/api/v1/strategies', { method: 'POST', body: JSON.stringify({
-        schema_version: '1.0', name: strategyName, description: `Entry: ${entryIndicator} > ${entryThreshold}; exit: ${exitIndicator} < ${exitThreshold}.`,
-        universe: { name: 'NIFTY500_USER_SEED', version: 'user-seed-498-v1', mode: 'current_constituents', symbols: [], survivorship_biased: true, completeness: 'incomplete_user_seed' },
-        entry: { logic: 'AND', conditions: [{
-          left: { type: 'indicator', name: entryIndicator, parameters: JSON.parse(entryParameters) },
-          operator: '>', right: { type: 'constant', value: Number(entryThreshold) },
-        }] },
-        exit: { logic: 'AND', conditions: [{
-          left: { type: 'indicator', name: exitIndicator, parameters: JSON.parse(exitParameters) },
-          operator: '<', right: { type: 'constant', value: Number(exitThreshold) },
-        }] },
+        schema_version: '1.0', name: strategyName,
+        description: `${entryRules.length} entry condition(s) combined with ${entryLogic}; ${exitRules.length} exit condition(s) combined with ${exitLogic}.`,
+        universe: universeMode === 'custom'
+          ? { name: 'CUSTOM_TICKERS', version: 'user-custom-v1', mode: 'custom', symbols, survivorship_biased: false, completeness: 'unknown' }
+          : { name: 'NIFTY500_USER_SEED', version: 'user-seed-498-v1', mode: 'current_constituents', symbols: [], survivorship_biased: true, completeness: 'incomplete_user_seed' },
+        entry: { logic: entryLogic, conditions: entryRules.map((rule) => ({
+          left: { type: 'indicator', name: rule.indicator, parameters: JSON.parse(rule.parameters) },
+          operator: rule.operator, right: { type: 'constant', value: Number(rule.threshold) },
+        })) },
+        exit: { logic: exitLogic, conditions: exitRules.map((rule) => ({
+          left: { type: 'indicator', name: rule.indicator, parameters: JSON.parse(rule.parameters) },
+          operator: rule.operator, right: { type: 'constant', value: Number(rule.threshold) },
+        })) },
       }) })
       setStrategies((items) => [saved, ...items])
       const result = await api<AnyRecord>('/api/v1/backtests/run', { method: 'POST', body: JSON.stringify({ strategy_id: saved.id, ...runForm, benchmark_symbol: runForm.benchmark_symbol.trim() || null }) })
@@ -161,50 +220,50 @@ export default function App() {
     } catch (error) { setNotice((error as Error).message) }
     finally { setBusy(false) }
   }
-  const queueUniverseImport = async () => {
-    setBusy(true); setNotice('')
-    try {
-      const start = new Date(`${runForm.start_date}T00:00:00Z`)
-      start.setUTCDate(start.getUTCDate() - 365)
-      const result = await api<AnyRecord>('/api/v1/data/download-universe', {
-        method: 'POST', body: JSON.stringify({
-          start_date: start.toISOString().slice(0, 10), end_date: runForm.end_date,
-          benchmark_symbol: runForm.benchmark_symbol.trim() || null,
-        }),
-      })
-      setDataImportJob(result)
-      setNotice(`Queued price import for ${result.symbol_count} symbols.`)
-    } catch (error) { setNotice((error as Error).message) }
-    finally { setBusy(false) }
-  }
   const loadRun = async (runId: number) => { setActiveRun(runId); setPage('Backtest Results') }
   const runWalkForward = async () => {
     setBusy(true); setNotice('')
     try {
-      const ids = wfForm.ids.split(',').map(Number).filter(Number.isFinite)
+      const ids = [...new Set(wfForm.ids.split(',').map((value) => value.trim()).filter(Boolean).map(Number).filter(Number.isInteger))]
+      if (ids.length < 2) throw new Error('Walk-forward needs at least two completed backtest runs. Select two runs below or enter their IDs.')
+      const unavailable = ids.filter((id) => !runs.some((run) => run.id === id && run.status === 'completed'))
+      if (unavailable.length) throw new Error(`These run IDs are missing or not complete: ${unavailable.map((id) => `#${id}`).join(', ')}.`)
       const result = await api<AnyRecord>('/api/v1/validation/walk-forward', { method: 'POST', body: JSON.stringify({ backtest_run_ids: ids, train_size: Number(wfForm.train_size), test_size: Number(wfForm.test_size), step_size: Number(wfForm.step_size), objective: wfForm.objective, expanding: true, gap: 0, max_folds: 10 }) })
       setWfResult(result); await refresh()
     } catch (error) { setNotice((error as Error).message) }
     finally { setBusy(false) }
   }
+  const toggleWalkForwardRun = (id: number) => {
+    const selected = new Set(wfForm.ids.split(',').map((value) => value.trim()).filter(Boolean).map(Number).filter(Number.isInteger))
+    if (selected.has(id)) selected.delete(id); else selected.add(id)
+    setWfForm({ ...wfForm, ids: [...selected].join(', ') })
+  }
   const runValidation = async () => {
     setBusy(true); setNotice('')
     try {
-      const ids = validationIds.split(',').map(Number).filter(Number.isFinite)
-      if (validationMethod === 'cpcv' ? ids.length < 2 : ids.length !== 1) {
-        throw new Error(validationMethod === 'cpcv'
-          ? 'Combinatorial purged CV needs at least two completed backtest IDs.'
+      const ids = [...new Set(validationIds.split(',').map((value) => value.trim()).filter(Boolean).map(Number).filter(Number.isInteger))]
+      const multiple = ['cpcv', 'pbo', 'parameter-sensitivity'].includes(validationMethod)
+      if (multiple ? ids.length < 2 : ids.length !== 1) {
+        throw new Error(multiple
+          ? 'This validation method needs at least two completed backtest IDs.'
           : 'This validation method needs exactly one completed backtest ID.')
       }
       let endpoint = `/api/v1/validation/${validationMethod}`
       let body: AnyRecord
       if (validationMethod === 'timeseries-cv') body = { backtest_run_id: ids[0], n_splits: 5 }
       else if (validationMethod === 'purged-cv') body = { backtest_run_id: ids[0], n_splits: 5, label_horizon: 1, embargo: 1 }
-      else body = { backtest_run_ids: ids, n_groups: 6, n_test_groups: 2, label_horizon: 1, embargo: 1 }
+      else if (validationMethod === 'cpcv') body = { backtest_run_ids: ids, n_groups: 6, n_test_groups: 2, label_horizon: 1, embargo: 1 }
+      else if (validationMethod === 'pbo') body = { backtest_run_ids: ids, n_blocks: 8 }
+      else if (validationMethod === 'dsr') body = { backtest_run_id: ids[0], number_of_trials: Number(validationTrials) }
+      else body = { backtest_run_ids: ids, parameter_path: validationParameterPath, metric: validationMetric }
       const result = await api<AnyRecord>(endpoint, { method: 'POST', body: JSON.stringify(body) })
       setValidationResult(result); await refresh()
     } catch (error) { setNotice((error as Error).message) }
     finally { setBusy(false) }
+  }
+  const loadValidation = async (runId: number) => {
+    try { setValidationResult(await api<AnyRecord>(`/api/v1/validation/${runId}`)) }
+    catch (error) { setNotice((error as Error).message) }
   }
   const runComparison = async () => {
     setBusy(true)
@@ -221,34 +280,51 @@ export default function App() {
       <div className="brand"><div className="brand-mark"><Activity size={19} /></div><span>quant<span className="brand-light">lab</span></span><span className="brand-version">RESEARCH</span></div>
       <div className="workspace-select"><div className="workspace-avatar">V</div><div className="workspace-copy"><strong>Personal workspace</strong><span>Local research</span></div><ChevronDown size={15} /></div>
       <nav>{groupedNavigation.map((section) => <div className="nav-section" key={section}><div className="nav-label">{section}</div>{navigation.filter((item) => item.section === section).map(({ label, icon: Icon }) => <button className={`nav-item ${page === label ? 'active' : ''}`} key={label} onClick={() => setPage(label)}><Icon size={17} /><span>{label}</span>{label === 'Validation Lab' && validationRuns.length > 0 && <small>{validationRuns.length}</small>}</button>)}</div>)}</nav>
-      <div className="sidebar-bottom"><div className="storage-card"><div className="storage-head"><Database size={15} /><span>MARKET DATA</span></div><strong>PostgreSQL <em>stored</em></strong><p>Backtests use imported historical prices.</p></div><button className="nav-item"><Settings2 size={17} /><span>Settings</span></button><div className="profile"><div className="profile-avatar">VC</div><div><strong>Vinayak C.</strong><span>Quant researcher</span></div><CircleHelp size={17} /></div></div>
+      <div className="sidebar-bottom"><div className="storage-card"><div className="storage-head"><Database size={15} /><span>SHARED MARKET DATA</span></div><strong>{Number(dataStatus?.price_row_count ?? 0).toLocaleString()} <em>daily bars</em></strong><p>{Number(dataStatus?.security_count ?? 0).toLocaleString()} securities · stored centrally</p></div><button className="nav-item"><Settings2 size={17} /><span>Settings</span></button><div className="profile"><div className="profile-avatar">VC</div><div><strong>Vinayak C.</strong><span>Quant researcher</span></div><CircleHelp size={17} /></div></div>
     </aside>
     <main className="main-area">
-      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{page}</strong></div><div className="top-actions"><div className="market-status"><span className="status-dot" /> POSTGRESQL <b>WORKER</b></div><button className="icon-button" aria-label="Search"><Search size={17} /></button><button className="avatar-small">VC</button></div></header>
+      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{page}</strong></div><div className="top-actions"><div className="market-status"><span className="status-dot" /> POSTGRESQL <b>WORKER</b></div><button className="search-trigger" aria-label="Search workspace" onClick={() => { setSearchQuery(''); setSearchOpen(true) }}><Search size={15} /><span>Search</span><kbd>⌘ K</kbd></button><button className="avatar-small" aria-label="Vinayak profile">VC</button></div></header>
       <div className="content-wrap">
         <div className="page-heading"><div><div className="eyebrow"><Sparkles size={13} /> QUANT RESEARCH WORKSPACE</div><h1>{page === 'Overview' ? 'Good research starts here.' : page}</h1><p>{page === 'Overview' ? 'Build, test, and validate systematic strategies on Indian equity data.' : page === 'Strategy Builder' ? 'Choose any supported daily indicator and configure its parameters for entry and exit.' : page === 'Walk-Forward' ? 'Select candidates in sample. Measure only what happens after the cutoff.' : 'Review saved experiments and research diagnostics.'}</p></div><div className="heading-actions"><span className="date-chip"><Clock3 size={14} /> {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span><button className="button secondary" onClick={() => void refresh()}><RefreshCw size={15} /> Refresh</button></div></div>
         {notice && <div className="notice"><span>{notice}</span><button onClick={() => setNotice('')}>×</button></div>}
         {page === 'Overview' && <>
           <div className="welcome-panel"><div className="welcome-glow" /><div className="welcome-copy"><div className="eyebrow light"><span className="live-pill">RESEARCH READY</span> YOUR WORKSPACE</div><h2>Turn a hypothesis into<br /><span>a measured strategy.</span></h2><p>Build and validate indicator based strategies using stored historical prices.</p><button className="button primary" onClick={() => setPage('Strategy Builder')}>Build a strategy <ArrowUpRight size={16} /></button></div><div className="welcome-art"><div className="art-orbit orbit-one" /><div className="art-orbit orbit-two" /><div className="art-core"><Activity size={32} /></div><div className="art-tag tag-a">NO LOOK-AHEAD</div><div className="art-tag tag-b">DAILY OHLCV</div><div className="art-line line-a" /><div className="art-line line-b" /></div></div>
           <div className="metric-grid"><MetricCard label="Saved strategies" value={strategies.length} change="THIS SESSION" icon={FlaskConical} tone="violet" /><MetricCard label="Backtest runs" value={runs.length} change="THIS SESSION" icon={FileChartColumn} tone="blue" /><MetricCard label="Supported indicators" value={indicatorDefinitions.length} change="AVAILABLE" icon={ShieldCheck} tone="green" /><MetricCard label="Universe symbols" value={498} change="SUPPLIED SEED" icon={Boxes} tone="amber" /></div>
-          <div className="dashboard-grid"><section className="panel performance-panel"><PanelHeading title="Latest portfolio curve" subtitle={activeRun ? `Backtest #${activeRun}` : 'Select a completed run to inspect its equity curve'} action={activeRun ? 'VIEW RESULTS' : undefined} onAction={() => setPage('Backtest Results')} /><div className="chart-legend"><span><i className="legend-dot cyan" /> Portfolio value</span><span className="chart-range">{activeRun ? `${chartData[0]?.date ?? ''} — ${chartData[chartData.length - 1]?.date ?? ''}` : 'No run selected'}</span></div>{activeRun && chartData.length ? <Suspense fallback={<div className="chart-area" />}><EquityChart data={chartData} /></Suspense> : <EmptyChart onClick={() => setPage('Strategy Builder')} />}</section><section className="panel activity-panel"><PanelHeading title="Recent backtests" subtitle="Your latest research runs" action="VIEW ALL" onAction={() => setPage('Backtest Results')} />{runs.slice(0, 5).map((run) => <button className="run-row" key={run.id} onClick={() => void loadRun(run.id)}><div className="run-icon"><LineChart size={16} /></div><div className="run-info"><strong>Backtest #{run.id}</strong><span>{run.start_date} → {run.end_date}</span></div><span className={`run-status ${run.status}`}>{run.status}</span><ArrowUpRight size={15} className="row-arrow" /></button>)}{runs.length === 0 && <EmptyRows text="No completed backtests yet." />}</section></div>
+          <div className="dashboard-grid"><section className="panel performance-panel"><PanelHeading title="Latest portfolio curve" subtitle={activeRun ? `Backtest #${activeRun}` : 'Select a completed run to inspect its equity curve'} action={activeRun ? 'VIEW RESULTS' : undefined} onAction={() => setPage('Backtest Results')} /><div className="chart-legend"><span><i className="legend-dot cyan" /> Portfolio value</span><div className="chart-tools">{(['1Y', '3Y', 'ALL'] as const).map((range) => <button className={`range-button ${chartRange === range ? 'selected' : ''}`} key={range} onClick={() => setChartRange(range)}>{range}</button>)}<span className="chart-range">{activeRun ? `${visibleChartData[0]?.date ?? ''} — ${visibleChartData[visibleChartData.length - 1]?.date ?? ''}` : 'No run selected'}</span></div></div>{activeRun && chartData.length ? <Suspense fallback={<div className="chart-area" />}><EquityChart data={visibleChartData} /></Suspense> : <EmptyChart onClick={() => setPage('Strategy Builder')} />}</section><section className="panel activity-panel"><PanelHeading title="Recent backtests" subtitle="Your latest research runs" action="VIEW ALL" onAction={() => setPage('Backtest Results')} />{runs.slice(0, 5).map((run) => <button className="run-row" key={run.id} onClick={() => void loadRun(run.id)}><div className="run-icon"><LineChart size={16} /></div><div className="run-info"><strong>Backtest #{run.id}</strong><span>{run.start_date} → {run.end_date}</span></div><span className={`run-status ${run.status}`}>{run.status}</span><ArrowUpRight size={15} className="row-arrow" /></button>)}{runs.length === 0 && <EmptyRows text="No completed backtests yet." />}</section></div>
           <div className="bottom-grid"><section className="panel"><PanelHeading title="Saved strategies" subtitle="Saved in PostgreSQL" action="OPEN BUILDER" onAction={() => setPage('Strategy Builder')} />{strategies.slice(0, 4).map((strategy) => <div className="strategy-row" key={strategy.id}><span className="strategy-mark"><Activity size={15} /></span><div><strong>{strategy.name}</strong><span>{new Date(strategy.updated_at).toLocaleDateString()}</span></div><span className="tiny-tag">STRATEGY</span></div>)}{strategies.length === 0 && <EmptyRows text="Save a strategy to see it here." />}</section><section className="panel note-panel"><div className="note-icon"><ShieldCheck size={18} /></div><div><div className="note-title">Stored market data</div><p>Backtests use stored prices and run in a worker. The strategy applies your selected indicators at each rebalance date.</p></div></section></div>
         </>}
-        {page === 'Strategy Builder' && <div className="builder-layout"><section className="panel builder-main"><div className="section-top"><div><div className="eyebrow">INDICATOR STRATEGY BUILDER</div><h2>Choose indicators and backtest settings</h2><p className="fixed-period-note">Choose any registered indicator for entry and exit rules. Configure indicator parameters as JSON.</p></div><span className="schema-tag">POSTGRESQL</span></div><label className="field-label">STRATEGY NAME<input className="text-input" value={strategyName} onChange={(e) => setStrategyName(e.target.value)} /></label><div className="callout"><Boxes size={16} /><span>Import the bundled 498-symbol universe and benchmark before running. A separate data worker downloads prices in the background.</span></div><div className="field-grid indicator-rule-grid">
-              <label className="field-label">ENTRY INDICATOR<select className="text-input" value={entryIndicator} onChange={(e) => { const name = e.target.value; setEntryIndicator(name); const definition = indicatorDefinitions.find((item) => item.name === name); setEntryParameters(JSON.stringify(definition?.default_parameters ?? {}, null, 2)) }}>{indicatorDefinitions.map((item) => <option value={item.name} key={item.name}>{item.name}</option>)}</select></label>
-              <label className="field-label">ENTRY THRESHOLD<input className="text-input" type="number" value={entryThreshold} onChange={(e) => setEntryThreshold(Number(e.target.value))} /></label>
-              <label className="field-label">ENTRY PARAMETERS (JSON)<textarea className="text-input indicator-parameters" value={entryParameters} onChange={(e) => setEntryParameters(e.target.value)} /></label>
-              <label className="field-label">EXIT INDICATOR<select className="text-input" value={exitIndicator} onChange={(e) => { const name = e.target.value; setExitIndicator(name); const definition = indicatorDefinitions.find((item) => item.name === name); setExitParameters(JSON.stringify(definition?.default_parameters ?? {}, null, 2)) }}>{indicatorDefinitions.map((item) => <option value={item.name} key={item.name}>{item.name}</option>)}</select></label>
-              <label className="field-label">EXIT THRESHOLD<input className="text-input" type="number" value={exitThreshold} onChange={(e) => setExitThreshold(Number(e.target.value))} /></label>
-              <label className="field-label">EXIT PARAMETERS (JSON)<textarea className="text-input indicator-parameters" value={exitParameters} onChange={(e) => setExitParameters(e.target.value)} /></label>
-            </div><div className="form-divider" /><div className="section-top"><div><div className="eyebrow">PORTFOLIO & PERIOD</div><h2>Backtest settings</h2></div><WalletCards size={19} className="muted-icon" /></div><div className="field-grid"><label className="field-label">REBALANCE<select className="text-input" value={runForm.rebalance_frequency} onChange={(e) => setRunForm({ ...runForm, rebalance_frequency: e.target.value })}><option value="quarterly">Quarterly</option><option value="semiannual">Semiannual</option></select></label><label className="field-label">START DATE<input className="text-input" type="date" value={runForm.start_date} onChange={(e) => setRunForm({ ...runForm, start_date: e.target.value })} /></label><label className="field-label">END DATE<input className="text-input" type="date" value={runForm.end_date} onChange={(e) => setRunForm({ ...runForm, end_date: e.target.value })} /></label><label className="field-label">INITIAL CAPITAL (₹)<input className="text-input" type="number" min="1" value={runForm.initial_capital} onChange={(e) => setRunForm({ ...runForm, initial_capital: Number(e.target.value) })} /></label><label className="field-label">BENCHMARK SYMBOL<input className="text-input" value={runForm.benchmark_symbol} onChange={(e) => setRunForm({ ...runForm, benchmark_symbol: e.target.value })} /></label></div><div className="builder-footer"><span><ShieldCheck size={15} /> Uses stored prices in PostgreSQL</span><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button className="button secondary" onClick={() => void queueUniverseImport()} disabled={busy || ["queued", "running"].includes(dataImportJob?.status)}>{busy ? <LoaderCircle className="spin" size={16} /> : <Database size={16} />} {["queued", "running"].includes(dataImportJob?.status) ? `Importing ${dataImportJob?.progress ?? 0}%` : "Import Nifty 500 data"}</button><button className="button primary" onClick={() => void saveAndRun()} disabled={busy || ["queued", "running"].includes(dataImportJob?.status)}>{busy ? <LoaderCircle className="spin" size={16} /> : <Activity size={16} />} Run backtest</button></div></div></section><aside className="builder-aside"><section className="panel"><PanelHeading title="Selected rules" subtitle="Applied to stored daily price data" /><div className="indicator-row"><span className="indicator-dot" /><div><strong>{entryIndicator} entry · {exitIndicator} exit</strong><span>Indicators calculate over each security’s historical bars.</span></div></div></section><div className="method-card"><ShieldCheck size={18} /><strong>Persisted run output</strong><p>Jobs and results remain available across API restarts.</p></div></aside></div>}
+        {page === 'Strategy Builder' && <div className="builder-layout"><section className="panel builder-main">
+          <div className="section-top"><div><div className="eyebrow">STRATEGY WORKSPACE · 01</div><h2>Define your trading rules</h2><p className="fixed-period-note">Build entry and exit signals with supported indicators and clear, editable parameters.</p></div><span className="schema-tag"><Database size={13} /> STORED DATA</span></div>
+          <label className="field-label strategy-name-field">STRATEGY NAME<input className="text-input" value={strategyName} onChange={(e) => setStrategyName(e.target.value)} placeholder="e.g. RSI trend confirmation" /></label>
+          <div className="callout"><Boxes size={16} /><span>Backtests use prices stored in the shared database. Market data is managed by the workspace operator.</span></div>
+          <div className="rule-editor-grid">
+            <RuleGroupEditor title="Entry signal" subtitle="Conditions that open a position" tone="entry" rules={entryRules} logic={entryLogic} definitions={indicatorDefinitions} onRulesChange={setEntryRules} onLogicChange={setEntryLogic} />
+            <RuleGroupEditor title="Exit signal" subtitle="Conditions that close a position" tone="exit" rules={exitRules} logic={exitLogic} definitions={indicatorDefinitions} onRulesChange={setExitRules} onLogicChange={setExitLogic} />
+          </div>
+          <div className="form-divider" /><div className="section-top"><div><div className="eyebrow">PORTFOLIO & PERIOD · 02</div><h2>Set the simulation</h2></div><WalletCards size={19} className="muted-icon" /></div>
+          <div className="field-grid"><label className="field-label">UNIVERSE<select className="text-input" value={universeMode} onChange={(e) => setUniverseMode(e.target.value as 'seed' | 'custom')}><option value="seed">Nifty 500 supplied seed</option><option value="custom">Choose specific tickers</option></select><small>Current seed includes 498 stocks and has incomplete stored coverage.</small></label><label className="field-label">REBALANCE<select className="text-input" value={runForm.rebalance_frequency} onChange={(e) => setRunForm({ ...runForm, rebalance_frequency: e.target.value })}><option value="quarterly">Quarterly</option><option value="semiannual">Semiannual</option></select></label><label className="field-label">START DATE<input className="text-input" type="date" value={runForm.start_date} onChange={(e) => setRunForm({ ...runForm, start_date: e.target.value })} /></label><label className="field-label">END DATE<input className="text-input" type="date" value={runForm.end_date} onChange={(e) => setRunForm({ ...runForm, end_date: e.target.value })} /></label><label className="field-label">STARTING CAPITAL (₹)<input className="text-input" type="number" min="1" value={runForm.initial_capital} onChange={(e) => setRunForm({ ...runForm, initial_capital: Number(e.target.value) })} /></label><label className="field-label">BENCHMARK SYMBOL<input className="text-input" value={runForm.benchmark_symbol} onChange={(e) => setRunForm({ ...runForm, benchmark_symbol: e.target.value })} /></label></div>
+          {universeMode === 'custom' && <label className="field-label ticker-input-field">TICKERS<input className="text-input" value={customSymbols} onChange={(e) => setCustomSymbols(e.target.value)} placeholder="e.g. RELIANCE.NS, TCS.NS, INFY.NS" /><small>Comma-separated Yahoo Finance symbols. Only stored price data is used; missing tickers are listed for the operator.</small></label>}
+          <div className="builder-footer"><span><ShieldCheck size={15} /> {Number(dataStatus?.security_count ?? 0).toLocaleString()} securities · {Number(dataStatus?.price_row_count ?? 0).toLocaleString()} stored bars</span><button className="button primary" onClick={() => void saveAndRun()} disabled={busy || !dataStatus?.price_row_count}>{busy ? <LoaderCircle className="spin" size={16} /> : <Activity size={16} />} Run backtest</button></div>
+        </section><aside className="builder-aside"><section className="panel"><PanelHeading title="Signal preview" subtitle="Your current rule logic" /><div className="signal-preview"><div><span>BUY WHEN · {entryLogic}</span><strong>{entryRules.map((rule) => `${rule.indicator} ${rule.operator.replace(/_/g, ' ')} ${rule.threshold}`).join(` ${entryLogic} `)}</strong></div><div><span>SELL WHEN · {exitLogic}</span><strong>{exitRules.map((rule) => `${rule.indicator} ${rule.operator.replace(/_/g, ' ')} ${rule.threshold}`).join(` ${exitLogic} `)}</strong></div></div><div className="indicator-row"><span className="indicator-dot" /><div><strong>Daily bars · {runForm.rebalance_frequency}</strong><span>Signals are evaluated at each scheduled rebalance.</span></div></div></section><div className="method-card"><ShieldCheck size={18} /><strong>Research assumptions</strong><p>Orders execute on the next available session. Results and settings are saved with your run.</p></div></aside></div>}
         {page === 'Backtest Results' && <ResultsPage runs={runs} activeRun={activeRun} status={activeRunStatus} rebalanceSelections={rebalanceSelections} onSelect={(id) => void loadRun(id)} chartData={chartData} metrics={latestMetric} equity={equity} />}
-        {page === 'Walk-Forward' && <div className="research-layout"><section className="panel form-panel"><PanelHeading title="Walk-forward replay" subtitle="Train on earlier windows; replay the selected strategy later." /><label className="field-label">CANDIDATE BACKTEST IDS<input className="text-input" placeholder="e.g. 12, 14, 18" value={wfForm.ids} onChange={(e) => setWfForm({ ...wfForm, ids: e.target.value })} /><small>Candidate runs must share execution and cost settings.</small></label><div className="field-grid"><NumberField label="TRAIN OBSERVATIONS" value={wfForm.train_size} onChange={(n) => setWfForm({ ...wfForm, train_size: n })} /><NumberField label="TEST OBSERVATIONS" value={wfForm.test_size} onChange={(n) => setWfForm({ ...wfForm, test_size: n })} /><NumberField label="STEP SIZE" value={wfForm.step_size} onChange={(n) => setWfForm({ ...wfForm, step_size: n })} /><label className="field-label">SELECTION OBJECTIVE<select className="text-input" value={wfForm.objective} onChange={(e) => setWfForm({ ...wfForm, objective: e.target.value })}><option value="sharpe">Sharpe ratio</option><option value="total_return">Total return</option></select></label></div><div className="callout"><ShieldCheck size={16} /><span>Each fold reruns candidates in sample, then resets to cash for OOS and liquidates at fold end with configured costs.</span></div><button className="button primary" onClick={() => void runWalkForward()} disabled={busy}>{busy ? <LoaderCircle className="spin" size={16} /> : <RefreshCw size={16} />} Run walk-forward</button></section><section className="panel"><PanelHeading title="Walk-forward result" subtitle={wfResult ? `Validation #${wfResult.id}` : 'Fold-by-fold out-of-sample performance'} />{wfResult ? <WfReport result={wfResult} /> : <EmptyRows text="Configure candidates and run a walk-forward replay." />}</section></div>}
-        {page === 'Validation Lab' && <div className="research-layout"><section className="panel form-panel"><PanelHeading title="Cross-validation" subtitle="Choose one of three validation methods for saved backtest returns." /><label className="field-label">METHOD<select className="text-input" value={validationMethod} onChange={(e) => setValidationMethod(e.target.value)}><option value="timeseries-cv">Time series split</option><option value="purged-cv">Purged K-Fold</option><option value="cpcv">Combinatorial purged CV</option></select></label><label className="field-label">BACKTEST IDS<input className="text-input" placeholder={validationMethod === 'cpcv' ? 'e.g. 12, 14, 18' : 'e.g. 12'} value={validationIds} onChange={(e) => setValidationIds(e.target.value)} /><small>{validationMethod === 'cpcv' ? 'Provide at least two completed candidate runs.' : 'Provide one completed backtest run.'}</small></label><div className="callout"><BookOpen size={16} /><span>All methods operate on persisted daily returns. Purging and embargo reduce overlap between train and test labels.</span></div><button className="button primary" onClick={() => void runValidation()} disabled={busy}>{busy ? <LoaderCircle className="spin" size={16} /> : <ShieldCheck size={16} />} Run cross-validation</button></section><section className="panel"><PanelHeading title="Analysis output" subtitle="Saved cross-validation result" />{validationResult ? <pre className="json-output">{JSON.stringify(validationResult.results, null, 2)}</pre> : <EmptyRows text="Run a cross-validation method to see fold metrics." />}</section><section className="panel recent-validation"><PanelHeading title="Recent validation runs" subtitle="Persisted analyses" />{validationRuns.slice(0, 6).map((row) => <div className="validation-row" key={row.id}><span className="run-icon"><ShieldCheck size={15} /></span><div><strong>#{row.id} · {row.validation_method.replace(/_/g, ' ')}</strong><span>{new Date(row.created_at).toLocaleString()}</span></div></div>)}</section></div>}
+        {page === 'Walk-Forward' && <div className="research-layout"><section className="panel form-panel"><PanelHeading title="Walk-forward replay" subtitle="Select among candidate strategies using earlier data, then test the winner on later dates." />
+          <label className="field-label">CANDIDATE BACKTEST IDS<input className="text-input" placeholder="Select at least two completed runs below" value={wfForm.ids} onChange={(e) => setWfForm({ ...wfForm, ids: e.target.value })} /><small>Use at least two completed runs with matching portfolio and transaction-cost settings. Change strategy rules between candidates.</small></label>
+          <div className="candidate-picker">{runs.filter((run) => run.status === 'completed').map((run) => { const chosen = wfForm.ids.split(',').map((value) => value.trim()).filter(Boolean).map(Number).includes(run.id); return <button type="button" key={run.id} className={`candidate-chip ${chosen ? 'selected' : ''}`} aria-pressed={chosen} onClick={() => toggleWalkForwardRun(run.id)}><span>#{run.id}</span>{run.start_date} → {run.end_date}</button> })}{runs.every((run) => run.status !== 'completed') && <span className="candidate-empty">Complete at least two backtests before running walk-forward.</span>}</div>
+          <div className="field-grid"><NumberField label="TRAINING DAYS" value={wfForm.train_size} min={20} onChange={(n) => setWfForm({ ...wfForm, train_size: n })} /><NumberField label="TEST DAYS" value={wfForm.test_size} onChange={(n) => setWfForm({ ...wfForm, test_size: n })} /><NumberField label="STEP DAYS" value={wfForm.step_size} onChange={(n) => setWfForm({ ...wfForm, step_size: n })} /><label className="field-label">SELECTION OBJECTIVE<select className="text-input" value={wfForm.objective} onChange={(e) => setWfForm({ ...wfForm, objective: e.target.value })}><option value="sharpe">Sharpe ratio</option><option value="total_return">Total return</option></select></label></div>
+          <div className="callout"><ShieldCheck size={16} /><span>Training and test windows use common daily observations. The winner is selected from training only; each test fold starts fresh and liquidates at its last close. Increase or reduce window sizes to fit the overlap between your runs.</span></div><button className="button primary" onClick={() => void runWalkForward()} disabled={busy}>{busy ? <LoaderCircle className="spin" size={16} /> : <RefreshCw size={16} />} Run walk-forward</button></section><section className="panel"><PanelHeading title="Walk-forward result" subtitle={wfResult ? `Validation #${wfResult.id}` : 'Fold-by-fold out-of-sample performance'} />{wfResult ? <WfReport result={wfResult} /> : <EmptyRows text="Choose at least two completed candidates to generate chronological test folds." />}</section></div>}
+        {page === 'Validation Lab' && <div className="research-layout"><section className="panel form-panel"><PanelHeading title="Validation lab" subtitle="Check time-series robustness, multiple testing, and parameter stability." />
+          <label className="field-label">METHOD<select className="text-input" value={validationMethod} onChange={(e) => setValidationMethod(e.target.value)}><option value="timeseries-cv">Time series split</option><option value="purged-cv">Purged K-Fold</option><option value="cpcv">Combinatorial purged CV</option><option value="pbo">Probability of backtest overfitting</option><option value="dsr">Deflated Sharpe ratio</option><option value="parameter-sensitivity">Parameter sensitivity</option></select></label>
+          <label className="field-label">BACKTEST IDS<input className="text-input" placeholder={['cpcv', 'pbo', 'parameter-sensitivity'].includes(validationMethod) ? 'e.g. 12, 14' : 'e.g. 12'} value={validationIds} onChange={(e) => setValidationIds(e.target.value)} /><small>{['cpcv', 'pbo', 'parameter-sensitivity'].includes(validationMethod) ? 'At least two completed candidate runs with matching dates.' : 'One completed backtest run.'}</small></label>
+          {validationMethod === 'dsr' && <NumberField label="NUMBER OF STRATEGY TRIALS" value={validationTrials} onChange={setValidationTrials} />}
+          {validationMethod === 'parameter-sensitivity' && <><label className="field-label">PARAMETER PATH<input className="text-input" value={validationParameterPath} onChange={(e) => setValidationParameterPath(e.target.value)} placeholder="entry.conditions.0.right.value" /><small>Dot path into the saved strategy, for example entry.conditions.0.right.value.</small></label><label className="field-label">METRIC<select className="text-input" value={validationMetric} onChange={(e) => setValidationMetric(e.target.value)}><option value="sharpe">Sharpe ratio</option><option value="cagr">CAGR</option><option value="sortino">Sortino ratio</option><option value="maximum_drawdown">Maximum drawdown</option><option value="calmar">Calmar ratio</option><option value="total_return">Total return</option></select></label></>}
+          <div className="callout"><BookOpen size={16} /><span>These diagnostics use saved daily backtest returns. Candidate methods need overlapping dates; walk-forward is available separately and requires two candidates plus enough observations for each fold.</span></div><button className="button primary" onClick={() => void runValidation()} disabled={busy}>{busy ? <LoaderCircle className="spin" size={16} /> : <ShieldCheck size={16} />} Run analysis</button></section>
+          <section className="panel validation-output-panel"><PanelHeading title="Analysis output" subtitle={validationResult ? `${validationLabel(validationResult.validation_method)} · Run #${validationResult.id}` : 'Readable fold metrics and robustness summaries'} />{validationResult ? <ValidationReport result={validationResult} /> : <EmptyRows text="Choose a method and run an analysis to see its results here." />}</section>
+          <section className="panel recent-validation"><PanelHeading title="Recent validation runs" subtitle="Saved analyses" />{validationRuns.slice(0, 6).map((row) => <button className="validation-row validation-row-button" key={row.id} onClick={() => void loadValidation(row.id)}><span className="run-icon"><ShieldCheck size={15} /></span><div><strong>#{row.id} · {validationLabel(row.validation_method)}</strong><span>{new Date(row.created_at).toLocaleString()}</span></div><ChevronRight size={15} /></button>)}</section></div>}
         {page === 'Compare' && <section className="panel compare-panel"><PanelHeading title="Strategy comparison" subtitle="Compare saved backtest metrics side by side." /><div className="compare-controls"><input className="text-input" placeholder="Backtest IDs, e.g. 4, 7, 9" value={compareIds} onChange={(e) => setCompareIds(e.target.value)} /><button className="button primary" onClick={() => void runComparison()} disabled={busy}>{busy ? <LoaderCircle className="spin" size={15} /> : <BarChart3 size={15} />} Compare runs</button></div>{compareRows.length > 0 ? <div className="table-scroll"><table><thead><tr><th>RUN</th><th>STRATEGY</th><th>PERIOD</th><th>CAGR</th><th>SHARPE</th><th>SORTINO</th><th>MAX DD</th><th>TURNOVER</th></tr></thead><tbody>{compareRows.map((row) => <tr key={row.id}><td className="mono">#{row.id}</td><td>Strategy #{row.strategy_id}</td><td>{row.start_date} — {row.end_date}</td><td>{fmtPct(row.metrics?.cagr)}</td><td>{fmtNum(row.metrics?.sharpe)}</td><td>{fmtNum(row.metrics?.sortino)}</td><td className="negative">{fmtPct(row.metrics?.maximum_drawdown)}</td><td>{fmtNum(row.metrics?.turnover)}</td></tr>)}</tbody></table></div> : <EmptyRows text="Enter completed backtest IDs to compare their saved performance metrics." />}</section>}
         <footer className="footer"><span>QUANTLAB RESEARCH PLATFORM</span><span>Local mode <i className="status-dot" /> · Historical data quality matters</span></footer>
       </div>
     </main>
+    {searchOpen && <div className="command-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSearchOpen(false) }}><section className="command-dialog" role="dialog" aria-modal="true" aria-label="Search workspace"><div className="command-search"><Search size={18} /><input autoFocus placeholder="Search pages and backtests..." value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); setSearchActiveIndex(0) }} /><kbd>ESC</kbd><button aria-label="Close search" onClick={() => setSearchOpen(false)}><X size={17} /></button></div><div className="command-label">{searchQuery ? 'SEARCH RESULTS' : 'QUICK NAVIGATION'}</div><div className="command-results">{searchItems.length ? searchItems.map((item, index) => <button className={`command-item ${searchActiveIndex === index ? 'selected' : ''}`} key={item.label} onMouseEnter={() => setSearchActiveIndex(index)} onClick={item.action}><span className="command-item-icon"><Command size={15} /></span><span><strong>{item.label}</strong><small>{item.detail}</small></span><ChevronRight size={15} /></button>) : <p className="command-empty">No pages or backtests match “{searchQuery}”.</p>}</div><div className="command-hint">↑ ↓ TO NAVIGATE <span>↵ TO OPEN</span></div></section></div>}
   </div>
 }
 
@@ -269,11 +345,49 @@ function ResultsPage({ runs, activeRun, status, rebalanceSelections, onSelect, c
   return <><section className="panel results-toolbar"><div><div className="eyebrow">BACKTEST OUTPUT</div><h2>{activeRun ? `Backtest #${activeRun}` : 'Choose a backtest run'}</h2>{activeRun && <p className={`result-state ${status ?? 'queued'}`}><span className="status-dot" />{status ?? 'Loading run status'}</p>}</div><select className="text-input run-picker" value={activeRun ?? ''} onChange={(e) => onSelect(Number(e.target.value))}><option value="" disabled>Select a run</option>{runs.map((run) => <option value={run.id} key={run.id}>#{run.id} · {run.start_date} to {run.end_date} · {run.status}</option>)}</select></section>{metrics && <div className="metric-grid results-metrics"><MetricValue label="TOTAL RETURN" value={fmtPct(metrics.total_return)} tone="positive" /><MetricValue label="CAGR" value={fmtPct(metrics.cagr)} /><MetricValue label="SHARPE RATIO" value={fmtNum(metrics.sharpe)} /><MetricValue label="SORTINO RATIO" value={fmtNum(metrics.sortino)} /><MetricValue label="MAX DRAWDOWN" value={fmtPct(metrics.maximum_drawdown)} tone="negative" /><MetricValue label="TURNOVER" value={fmtNum(metrics.turnover)} /></div>}<section className="panel result-chart-panel"><PanelHeading title="Portfolio value" subtitle={equity.length ? `${equity.length.toLocaleString()} daily observations · fees and slippage included` : 'Daily equity curve and benchmark series'} />{chartData.length ? <ChartView data={chartData} /> : <div className="result-empty"><div className={status === 'running' || status === 'queued' ? 'loader-orbit' : 'result-empty-icon'}>{status === 'running' || status === 'queued' ? <LoaderCircle size={23} /> : <LineChart size={22} />}</div><strong>{status === 'failed' ? 'No result was saved' : status === 'running' || status === 'queued' ? 'Fetching data and running your backtest' : 'Your next insight starts here'}</strong><span>{message}</span></div>}</section>{selections.length > 0 && <section className="panel rebalance-selection-panel"><PanelHeading title="Stocks selected at rebalance" subtitle="Screening results for this run" />{selections.map(([day, symbols]) => <div className="rebalance-selection-row" key={day}><strong>{day}</strong><span>{symbols.length ? symbols.join(', ') : 'No stocks qualified; portfolio stayed in cash.'}</span></div>)}</section>}<div className="bottom-grid"><section className="panel"><PanelHeading title="Run details" subtitle="Persisted execution configuration" />{activeRun && <div className="details-grid"><span>Run ID</span><strong>#{activeRun}</strong><span>Trading days</span><strong>{equity.length}</strong><span>Total trades</span><strong>{metrics?.total_trades ?? '—'}</strong><span>Win rate</span><strong>{fmtPct(metrics?.win_rate)}</strong><span>Profit factor</span><strong>{fmtNum(metrics?.profit_factor)}</strong></div>}</section><section className="method-card"><ShieldCheck size={18} /><strong>Execution assumptions</strong><p>Prices are loaded from PostgreSQL. Orders use the next available session after the rebalance signal; corporate actions are not applied.</p></section></div></>
 }
 function MetricValue({ label, value, tone }: { label: string; value: string; tone?: string }) { return <div className="metric-card compact"><div className="metric-label">{label}</div><div className={`metric-value ${tone ?? ''}`}>{value}</div><div className="metric-caption">SAVED BACKTEST</div></div> }
-function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) { return <label className="field-label">{label}<input className="text-input" type="number" min="1" value={value} onChange={(e) => onChange(Number(e.target.value))} /></label> }
+function NumberField({ label, value, min = 1, onChange }: { label: string; value: number; min?: number; onChange: (value: number) => void }) { return <label className="field-label">{label}<input className="text-input" type="number" min={min} value={value} onChange={(e) => onChange(Number(e.target.value))} /></label> }
 function WfReport({ result }: { result: AnyRecord }) {
   const report = result.results
   const combined = report?.combined_oos?.metrics
   return <><div className="wf-summary"><div><span>COMBINED OOS RETURN</span><strong>{fmtPct(combined?.total_return)}</strong></div><div><span>OOS SHARPE</span><strong>{fmtNum(combined?.sharpe)}</strong></div><div><span>MAX DRAWDOWN</span><strong className="negative">{fmtPct(combined?.max_drawdown)}</strong></div></div><div className="fold-list">{report?.folds?.map((fold: AnyRecord) => <div className="fold-card" key={fold.fold}><div className="fold-number">{String(fold.fold).padStart(2, '0')}</div><div className="fold-dates"><strong>{fold.test_start} → {fold.test_end}</strong><span>Train through {fold.training_end} · candidate #{fold.selected_candidate_run_id}</span></div><div className="fold-sharpe"><span>OOS SHARPE</span><strong>{fmtNum(fold.oos_metrics?.sharpe)}</strong></div></div>)}</div><p className="interpretation">{report?.interpretation}</p></>
+}
+function validationLabel(method: string) {
+  const labels: Record<string, string> = {
+    timeseries_cv: 'Time series split', purged_cv: 'Purged K-Fold', cpcv: 'Combinatorial purged CV',
+    pbo: 'Probability of backtest overfitting', dsr: 'Deflated Sharpe ratio',
+    parameter_sensitivity: 'Parameter sensitivity', walk_forward: 'Walk-forward replay',
+  }
+  return labels[method] ?? method.replace(/[_-]/g, ' ')
+}
+function ValidationReport({ result }: { result: AnyRecord }) {
+  const report = result.results ?? {}
+  const metricCards: [string, string][] = []
+  if (typeof report.dsr === 'number') metricCards.push(['DSR probability', fmtPct(report.dsr)])
+  if (typeof report.pbo === 'number') metricCards.push(['Overfitting probability', fmtPct(report.pbo)])
+  if (typeof report.annualized_sharpe === 'number') metricCards.push(['Annualized Sharpe', fmtNum(report.annualized_sharpe)])
+  if (typeof report.strategy_trials === 'number') metricCards.push(['Strategy trials', String(report.strategy_trials)])
+  if (typeof report.trials === 'number') metricCards.push(['Trials considered', String(report.trials)])
+  if (typeof report.observations === 'number') metricCards.push(['Daily observations', report.observations.toLocaleString()])
+  if (typeof report.split_count === 'number') metricCards.push(['Purged test splits', String(report.split_count)])
+  if (Array.isArray(report.oos_paths)) metricCards.push(['Reconstructed OOS paths', String(report.oos_paths.length)])
+  if (Array.isArray(report.folds)) metricCards.push(['Chronological folds', String(report.folds.length)])
+  if (Array.isArray(report.points)) metricCards.push(['Parameter variants', String(report.points.length)])
+  const folds = Array.isArray(report.folds) ? report.folds : []
+  const splits = Array.isArray(report.splits) ? report.splits : []
+  const paths = Array.isArray(report.oos_paths) ? report.oos_paths : []
+  const points = Array.isArray(report.points) ? report.points : []
+  const partitions = Array.isArray(report.partitions) ? report.partitions : []
+  return <div className="validation-report">
+    {metricCards.length > 0 && <div className="validation-summary-grid">{metricCards.map(([label, value]) => <div className="validation-summary-card" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}
+    {report.interpretation && <div className="validation-interpretation"><ShieldCheck size={16} /><p>{report.interpretation}</p></div>}
+    {folds.length > 0 && <div className="validation-table-wrap"><h4>Fold results</h4><div className="table-scroll"><table><thead><tr><th>FOLD</th><th>TEST WINDOW</th><th>TRAIN DAYS</th><th>TEST DAYS</th><th>TEST RETURN</th><th>TEST SHARPE</th><th>MAX DRAWDOWN</th></tr></thead><tbody>{folds.map((fold: AnyRecord, index: number) => { const test = fold.test_metrics ?? fold.oos_metrics ?? {}; const trainCount = fold.train_observations_after_purge ?? fold.train_metrics?.observations ?? '—'; return <tr key={fold.fold ?? index}><td>{fold.fold ?? index + 1}</td><td>{fold.test_start ?? '—'}{fold.test_end ? ` → ${fold.test_end}` : ''}</td><td>{trainCount}</td><td>{fold.test_observations ?? test.observations ?? '—'}</td><td>{fmtPct(test.total_return)}</td><td>{fmtNum(test.sharpe)}</td><td>{fmtPct(test.max_drawdown)}</td></tr> })}</tbody></table></div></div>}
+    {splits.length > 0 && <div className="validation-table-wrap"><h4>Purged split results</h4><div className="table-scroll"><table><thead><tr><th>SPLIT</th><th>TEST GROUPS</th><th>TRAIN DAYS AFTER PURGE</th><th>OOS RETURN</th><th>OOS SHARPE</th><th>MAX DRAWDOWN</th></tr></thead><tbody>{splits.map((split: AnyRecord, index: number) => <tr key={index}><td>{index + 1}</td><td>{(split.test_groups ?? []).map((group: number) => group + 1).join(', ') || '—'}</td><td>{split.train_observations_after_purge ?? '—'}</td><td>{fmtPct(split.oos_metrics?.total_return)}</td><td>{fmtNum(split.oos_metrics?.sharpe)}</td><td>{fmtPct(split.oos_metrics?.max_drawdown)}</td></tr>)}</tbody></table></div></div>}
+    {paths.length > 0 && <div className="validation-table-wrap"><h4>Reconstructed out-of-sample paths</h4><div className="table-scroll"><table><thead><tr><th>PATH</th><th>OOS RETURN</th><th>SHARPE</th><th>VOLATILITY</th><th>MAX DRAWDOWN</th></tr></thead><tbody>{paths.map((path: AnyRecord) => <tr key={path.path}><td>{path.path}</td><td>{fmtPct(path.metrics?.total_return)}</td><td>{fmtNum(path.metrics?.sharpe)}</td><td>{fmtPct(path.metrics?.volatility)}</td><td>{fmtPct(path.metrics?.max_drawdown)}</td></tr>)}</tbody></table></div></div>}
+    {points.length > 0 && <div className="validation-table-wrap"><h4>Parameter comparison</h4><p className="validation-caption">{report.parameter_path} · {report.metric?.replace(/_/g, ' ')}</p><div className="table-scroll"><table><thead><tr><th>BACKTEST</th><th>STRATEGY</th><th>PARAMETER VALUE</th><th>{report.metric?.replace(/_/g, ' ').toUpperCase()}</th></tr></thead><tbody>{points.map((point: AnyRecord) => <tr key={point.backtest_run_id}><td>#{point.backtest_run_id}</td><td>#{point.strategy_id}</td><td>{String(point.parameter_value)}</td><td>{report.metric?.includes('drawdown') || report.metric === 'total_return' ? fmtPct(point.metric) : fmtNum(point.metric)}</td></tr>)}</tbody></table></div></div>}
+    {partitions.length > 0 && <div className="validation-table-wrap"><h4>In-sample winners on held-out blocks</h4><div className="table-scroll"><table><thead><tr><th>PARTITION</th><th>IN-SAMPLE BLOCKS</th><th>HELD-OUT BLOCKS</th><th>SELECTED STRATEGY</th><th>OOS RANK PERCENTILE</th></tr></thead><tbody>{partitions.slice(0, 12).map((part: AnyRecord, index: number) => <tr key={index}><td>{index + 1}</td><td>{(part.in_sample_blocks ?? []).map((n: number) => n + 1).join(', ')}</td><td>{(part.out_of_sample_blocks ?? []).map((n: number) => n + 1).join(', ')}</td><td>{part.in_sample_winner}</td><td>{fmtPct(part.selected_oos_percentile)}</td></tr>)}</tbody></table></div>{partitions.length > 12 && <p className="validation-caption">Showing 12 of {partitions.length} partitions.</p>}</div>}
+    {report.method_note && <p className="validation-method-note">{report.method_note}</p>}
+    {metricCards.length === 0 && !folds.length && !splits.length && !points.length && !partitions.length && <EmptyRows text="This analysis returned no reportable metrics." />}
+  </div>
 }
 function fmtPct(value: unknown) { return typeof value === 'number' ? `${(value * 100).toFixed(2)}%` : '—' }
 function fmtNum(value: unknown) { return typeof value === 'number' ? value.toFixed(2) : '—' }

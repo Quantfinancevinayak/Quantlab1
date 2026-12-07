@@ -49,7 +49,7 @@ def ensure_job_data(session, payload: BacktestRequest) -> None:
         HistoricalPrice.security_id.in_([security.id for security in securities.values()]),
         HistoricalPrice.date >= data_start, HistoricalPrice.date <= payload.end_date).distinct()))
     if not available:
-        raise RuntimeError("No historical prices are stored for this backtest. Import prices through /api/v1/data/download first.")
+        raise RuntimeError("No stored historical prices cover this backtest. Ask the workspace operator to load the research dataset.")
 
 
 def recover_interrupted_jobs() -> None:

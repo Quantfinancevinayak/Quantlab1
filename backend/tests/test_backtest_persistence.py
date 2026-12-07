@@ -44,7 +44,7 @@ def test_worker_requires_separately_ingested_prices_and_never_downloads(session)
                               end_date=date(2026, 4, 2), benchmark_symbol="^NSEI")
     provider = FixtureProvider()
 
-    with pytest.raises(RuntimeError, match="Import prices through /api/v1/data/download"):
+    with pytest.raises(RuntimeError, match="Ask the workspace operator to load the research dataset"):
         ensure_job_data(session, payload)
 
     assert {security.symbol for security in session.query(Security).all()} == {"ABC.NS", "^NSEI"}
