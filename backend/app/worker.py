@@ -97,7 +97,14 @@ def claim_job() -> BacktestRun | None:
 
 def execute_job(job: BacktestRun) -> None:
     try:
-        payload = BacktestRequest.model_validate(job.execution_parameters)
+        # execution_parameters also stores preflight and provenance metadata.
+        # Only the original request fields belong in the Pydantic request model.
+        request_data = {
+            key: value
+            for key, value in (job.execution_parameters or {}).items()
+            if key in BacktestRequest.model_fields
+        }
+        payload = BacktestRequest.model_validate(request_data)
         with SessionLocal() as session:
             attached_job = session.get(BacktestRun, job.id)
             if attached_job is None:
