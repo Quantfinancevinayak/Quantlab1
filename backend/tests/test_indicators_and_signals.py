@@ -53,6 +53,18 @@ def test_stochastic_rsi_and_indicator_lookback_metadata():
     assert definition["required_lookback"] == 15
 
 
+def test_relative_strength_20_and_55_match_stock_to_benchmark_return_formula():
+    stock = pd.Series(range(100, 180), dtype=float)
+    benchmark = pd.Series(range(200, 280), dtype=float)
+    frame = pd.DataFrame({"close": stock})
+    engine = IndicatorEngine()
+
+    for name, period in (("RS_20", 20), ("RS_55", 55)):
+        values = engine.calculate(frame, name, {"period": period}, benchmark)
+        expected = (stock / stock.shift(period)) / (benchmark / benchmark.shift(period)) - 1
+        pd.testing.assert_series_equal(values, expected.rename(name))
+
+
 def test_cross_above_uses_current_and_previous_dates_only():
     strategy = StrategyDefinition.model_validate(
         {

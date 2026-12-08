@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.strategy import UniverseSelection
+
 
 class TransactionCostConfig(BaseModel):
     """Illustrative NSE cash-delivery assumptions; override for a broker/order route."""
@@ -37,6 +39,21 @@ class BacktestRequest(BaseModel):
     liquidate_at_end: bool = False
     persist_daily_positions: bool = False
     transaction_costs: TransactionCostConfig = Field(default_factory=TransactionCostConfig)
+
+    @model_validator(mode="after")
+    def validate_date_range(self):
+        if self.end_date < self.start_date:
+            raise ValueError("end_date must be on or after start_date")
+        return self
+
+
+class BacktestPreflightRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    universe: UniverseSelection
+    start_date: date
+    end_date: date
+    rebalance_frequency: Literal["quarterly", "semiannual"] = "quarterly"
+    benchmark_symbol: str | None = None
 
     @model_validator(mode="after")
     def validate_date_range(self):

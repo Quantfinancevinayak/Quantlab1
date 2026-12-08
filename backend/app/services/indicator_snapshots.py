@@ -11,7 +11,9 @@ from sqlalchemy.orm import Session
 from app.models import DailyIndicatorSnapshot, HistoricalPrice, Security
 from app.research.indicators import INDICATORS, IndicatorEngine
 
-UPSERT_BATCH_SIZE = 500
+# Snapshot rows have a fixed ~38 columns. 1,000 rows remain below PostgreSQL's
+# bind parameter limit and cuts round trips substantially for full-history seeds.
+UPSERT_BATCH_SIZE = 1000
 
 
 def rebuild_indicator_snapshots(session: Session, security_ids: list[int]) -> int:
@@ -55,7 +57,7 @@ def rebuild_indicator_snapshots(session: Session, security_ids: list[int]) -> in
                 feature_series[name] = engine.calculate(frame, name, defaults, benchmark_close)
             except ValueError as exc:
                 # Relative strength is the only registry member needing a separate benchmark.
-                if name == "RELATIVE_STRENGTH" and benchmark_close is None:
+                if name in {"RELATIVE_STRENGTH", "RS_20", "RS_55"} and benchmark_close is None:
                     feature_series[name] = pd.Series(float("nan"), index=frame.index)
                 else:
                     raise ValueError(f"Cannot calculate {name} for security id {security_id}: {exc}") from exc

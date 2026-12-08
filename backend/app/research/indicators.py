@@ -370,6 +370,7 @@ INDICATORS: dict[str, tuple[Callable, dict]] = {
     "HISTORICAL_VOLATILITY": (historical_volatility, {"period": 20}),
     "PARKINSON_VOLATILITY": (parkinson_volatility, {"period": 20}),
     "RELATIVE_STRENGTH": (relative_strength, {"period": 55}), "ADX": (adx, {"period": 14}),
+    "RS_20": (relative_strength, {"period": 20}), "RS_55": (relative_strength, {"period": 55}),
 }
 
 DESCRIPTIONS = {
@@ -398,6 +399,8 @@ DESCRIPTIONS = {
     "HISTORICAL_VOLATILITY": "Annualized standard deviation of log returns.",
     "PARKINSON_VOLATILITY": "Annualized high-low range volatility estimator.",
     "RELATIVE_STRENGTH": "Stock total-price change relative to a benchmark over a lookback.",
+    "RS_20": "20-session stock return relative to the benchmark return.",
+    "RS_55": "55-session stock return relative to the benchmark return.",
     "ADX": "Wilder average directional index.",
 }
 
@@ -421,9 +424,9 @@ def required_lookback(name: str, params: dict) -> int:
         return _period(params, "period", 10) + 1
     if name == "ADX":
         return 2 * _period(params, default=14)
-    if name in {"RSI", "ROC", "HISTORICAL_VOLATILITY", "RELATIVE_STRENGTH", "MFI"}:
+    if name in {"RSI", "ROC", "HISTORICAL_VOLATILITY", "RELATIVE_STRENGTH", "RS_20", "RS_55", "MFI"}:
         return _period(params, default={"RSI": 14, "ROC": 12, "HISTORICAL_VOLATILITY": 20,
-                                        "RELATIVE_STRENGTH": 55, "MFI": 14}[name]) + 1
+                                        "RELATIVE_STRENGTH": 55, "RS_20": 20, "RS_55": 55, "MFI": 14}[name]) + 1
     if name == "STOCHASTIC":
         return _period(params, "period", 14) + (
             _period(params, "smooth", 3) - 1 if params.get("component", "k") == "d" else 0

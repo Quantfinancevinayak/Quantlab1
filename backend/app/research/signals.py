@@ -34,7 +34,8 @@ def _operand_values(operand, data: pd.DataFrame, engine: IndicatorEngine, benchm
         cached = indicator_values.get(operand.name) if indicator_values is not None else None
         defaults = INDICATORS[operand.name][1]
         if cached is not None and {**defaults, **operand.parameters} == defaults:
-            return cached.reindex(data.index)
+            if operand.name not in {"RS_20", "RS_55"} or cached.notna().any():
+                return cached.reindex(data.index)
         return engine.calculate(data, operand.name, operand.parameters, benchmark_close)
     raise TypeError(f"Unsupported rule operand: {type(operand).__name__}")
 

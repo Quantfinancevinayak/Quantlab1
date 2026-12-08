@@ -42,6 +42,11 @@ class MarketDataProvider(Protocol):
 
 
 def _decimal(value: object) -> Decimal | None:
+    # yfinance can return duplicate field columns for certain symbols, making
+    # row.get("Close") a Series instead of a scalar. Pick the first non-null value.
+    if isinstance(value, (pd.Series, pd.DataFrame)):
+        flattened = value.to_numpy().reshape(-1)
+        value = next((item for item in flattened if item is not None and not pd.isna(item)), None)
     if value is None or pd.isna(value):
         return None
     return Decimal(str(value))
@@ -100,6 +105,70 @@ class YFinanceProvider:
             if split is not None and split != 0:
                 actions.append(Action(day, "SPLIT", split))
         return bars, actions
+
+
+class YFinanceDownloadProvider:
+    """Download each requested Yahoo ticker's available full daily OHLCV history."""
+
+    name = "yfinance"
+
+    def fetch_max_daily(self, ticker: str) -> list[DailyBar]:
+        import yfinance as yf
+
+        # Use the caller's requested max-history download; Yahoo may return partial
+        # data or raise for a delisted/unknown symbol, which the importer records.
+        import warnings
+
+        frame = pd.DataFrame()
+        for attempt in range(3):
+            try:
+                with warnings.catch_warnings():
+                    # Keep long multi-ticker seed logs readable; these originate in the
+                    # installed yfinance/pandas versions and do not affect downloaded rows.
+                    warnings.simplefilter("ignore")
+                    frame = yf.download(
+                        ticker, period="max", interval="1d", progress=False, threads=False, timeout=30,
+                    )
+                if frame is not None and not frame.empty:
+                    break
+            except Exception:
+                if attempt == 2:
+                    raise
+            if attempt < 2:
+                time.sleep(1 + attempt)
+        if frame is None or frame.empty:
+            return []
+
+        fields = {"open", "high", "low", "close", "volume"}
+        if isinstance(frame.columns, pd.MultiIndex):
+            flattened = []
+            for column in frame.columns:
+                parts = column if isinstance(column, tuple) else (column,)
+                match = next((str(part).strip().lower() for part in parts
+                              if str(part).strip().lower() in fields), None)
+                flattened.append(match or str(parts[0]).strip().lower())
+            frame.columns = flattened
+        else:
+            frame.columns = [str(column).strip().lower() for column in frame.columns]
+
+        bars = []
+        for timestamp, row in frame.iterrows():
+            day = timestamp.date() if hasattr(timestamp, "date") else pd.Timestamp(timestamp).date()
+            close = _decimal(row.get("close"))
+            if close is None:
+                continue
+            volume = _decimal(row.get("volume"))
+            bars.append(DailyBar(
+                date=day,
+                open=_decimal(row.get("open")),
+                high=_decimal(row.get("high")),
+                low=_decimal(row.get("low")),
+                close=close,
+                adjusted_close=None,
+                volume=int(volume) if volume is not None else None,
+            ))
+        bars.sort(key=lambda bar: bar.date)
+        return bars
 
 
 class UpstoxProvider:

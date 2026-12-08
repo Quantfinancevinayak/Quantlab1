@@ -4,6 +4,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from fastapi import HTTPException
 
+from app.core import get_settings
 from app.api.v1.backtests import router as backtests_router
 from app.api.v1.data import router as data_router
 from app.api.v1.strategies import router as strategies_router
@@ -12,7 +13,12 @@ from app.research.indicators import IndicatorEngine
 from app.db.session import engine
 
 app = FastAPI(title="Quantlab Research Platform", version="0.3.0")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_settings().cors_origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 app.include_router(strategies_router)
 app.include_router(backtests_router)
 app.include_router(data_router)

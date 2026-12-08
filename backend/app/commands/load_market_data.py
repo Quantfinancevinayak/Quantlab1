@@ -1,164 +1,170 @@
-"""Replace the seed universe's stored market data with a five-year Upstox snapshot.
-
-Run from ``backend/``: ``python -m app.commands.load_market_data``.
-The importer validates the token and all instrument mappings before fetching. Existing
-prices are retained unless every requested instrument returns data successfully.
-"""
+"""Replace stored market prices with available daily data for backend/data/ticker.txt."""
 
 import argparse
-import csv
 import logging
+import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import create_engine, delete, select
+from sqlalchemy import create_engine, delete
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import sessionmaker
 
 from app.core import get_settings
-from app.data.providers import UpstoxProvider, load_upstox_instrument_keys
+from app.data.providers import DailyBar, YFinanceDownloadProvider
 from app.models import CorporateAction, DataImport, DailyIndicatorSnapshot, HistoricalPrice, Security
-from app.services.indicator_snapshots import rebuild_indicator_snapshots, rebuild_relative_strength_snapshots
+from app.services.indicator_snapshots import rebuild_indicator_snapshots
 from app.services.price_ingestion import _upsert, clean_daily_data
 from app.services.security_service import get_or_create_security
-from app.services.universe_service import seed_symbols
 
 logger = logging.getLogger("quantlab.market_data_seed")
 settings = get_settings()
 seed_engine = create_engine(settings.direct_database_url or settings.database_url, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=seed_engine, autoflush=False, expire_on_commit=False)
-OVERRIDES_PATH = Path(__file__).resolve().parents[2] / "data" / "universes" / "upstox_symbol_overrides.csv"
+TICKER_FILE = Path(__file__).resolve().parents[2] / "data" / "ticker.txt"
 
 
-def _write_unmapped(symbols: list[str]) -> None:
-    if not symbols:
-        return
-    OVERRIDES_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with OVERRIDES_PATH.open("w", newline="", encoding="utf-8") as file:
-        writer = csv.writer(file)
-        writer.writerow(["seed_symbol", "trading_symbol"])
-        writer.writerows((symbol, "") for symbol in symbols)
+def read_tickers(path: Path = TICKER_FILE) -> list[str]:
+    """Read one or more Yahoo tickers per line, allowing commas and comments."""
+    if not path.exists():
+        raise RuntimeError(f"Ticker list does not exist: {path}")
+    values = []
+    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        content = line.split("#", 1)[0].strip()
+        for ticker in re.split(r"[\s,]+", content):
+            if not ticker:
+                continue
+            symbol = ticker.strip().upper()
+            if not re.fullmatch(r"[A-Z0-9.^=_&-]+", symbol):
+                raise ValueError(f"Invalid ticker on line {line_number}: {symbol}")
+            values.append(symbol)
+    unique = list(dict.fromkeys(values))
+    if not unique:
+        raise RuntimeError(f"{path} is empty; add Yahoo tickers before replacing the cloud dataset")
+    return unique
 
 
-def _fetch_one(symbol: str, start: date, end: date, key: str, token: str):
+def _fetch_one(ticker: str) -> tuple[str, list[DailyBar], str | None]:
     try:
-        provider = UpstoxProvider(token, {symbol: key})
-        bars, actions = provider.fetch_daily(symbol, start, date.fromordinal(end.toordinal() + 1))
-        bars, _ = clean_daily_data(bars, actions, start, date.fromordinal(end.toordinal() + 1))
+        bars = YFinanceDownloadProvider().fetch_max_daily(ticker)
+        bars, _ = clean_daily_data(bars, [], datetime.min.date(), datetime.now().date())
         if not bars:
-            raise RuntimeError("Upstox returned no daily candles")
-        return symbol, bars, None
+            return ticker, [], "Yahoo returned no usable daily OHLCV rows"
+        return ticker, bars, None
     except Exception as exc:
-        return symbol, [], str(getattr(exc, "orig", exc)).splitlines()[0][:300]
+        message = str(getattr(exc, "orig", exc)).splitlines()[0][:300]
+        return ticker, [], message
 
 
-def load_universe(start: date, end: date, workers: int = 5) -> tuple[int, int]:
-    if not settings.upstox_access_token:
-        raise RuntimeError("Set UPSTOX_ACCESS_TOKEN in the local .env before running this importer")
-    if end < start:
-        raise ValueError("end date must be on or after start date")
+def fetch_ticker_data(tickers: list[str], workers: int = 5) -> tuple[dict[str, list[DailyBar]], dict[str, str]]:
     if workers < 1 or workers > 8:
         raise ValueError("workers must be between 1 and 8")
-    symbols = ["^NSEI", *seed_symbols()]
-    if len(symbols) != 499:
-        raise RuntimeError(f"Expected 498 equity symbols plus Nifty 50; found {len(symbols)}")
-
-    # Resolve and validate the full security master before touching stored prices.
-    instrument_keys, unmapped = load_upstox_instrument_keys(symbols, OVERRIDES_PATH)
-    if unmapped:
-        _write_unmapped(unmapped)
-        raise RuntimeError(
-            f"{len(unmapped)} symbols have no exact Upstox instrument mapping. "
-            f"Review {OVERRIDES_PATH}; fill trading_symbol only for verified renamed instruments, then rerun."
-        )
-
-    fetched: dict[str, list] = {}
-    failed_symbols = 0
+    available: dict[str, list[DailyBar]] = {}
+    failures: dict[str, str] = {}
     with ThreadPoolExecutor(max_workers=workers) as executor:
-        futures = {
-            executor.submit(_fetch_one, symbol, start, end, instrument_keys[symbol], settings.upstox_access_token): symbol
-            for symbol in symbols
-        }
+        futures = {executor.submit(_fetch_one, ticker): ticker for ticker in tickers}
         for index, future in enumerate(as_completed(futures), 1):
-            symbol, bars, error = future.result()
+            ticker, bars, error = future.result()
             if error:
-                failed_symbols += 1
-                logger.error("[%d/%d] %s failed: %s", index, len(symbols), symbol, error)
+                failures[ticker] = error
+                logger.warning("[%d/%d] %s skipped: %s", index, len(tickers), ticker, error)
             else:
-                fetched[symbol] = bars
-                logger.info("[%d/%d] %s fetched %d rows", index, len(symbols), symbol, len(bars))
+                available[ticker] = bars
+                logger.info("[%d/%d] %s fetched %d daily rows", index, len(tickers), ticker, len(bars))
+    if not available:
+        raise RuntimeError("Yahoo returned no usable ticker data; the existing cloud database was not changed")
+    return available, failures
 
-    # Nothing is written until every requested instrument has a usable response.
-    if failed_symbols:
-        logger.error("No database rows were changed; %d/%d instruments failed. Rerun to retry.", failed_symbols, len(symbols))
-        return len(fetched), failed_symbols
+
+def replace_market_data(tickers: list[str], fetched: dict[str, list[DailyBar]], failures: dict[str, str]) -> int:
+    """Atomically replace all cloud price/action/snapshot data with staged ticker rows."""
+    if not fetched:
+        raise ValueError("Refusing to replace market data with an empty download")
+    if set(fetched) - set(tickers):
+        raise ValueError("Downloaded symbols must come from ticker.txt")
 
     with SessionLocal() as session:
         try:
-            securities = {symbol: get_or_create_security(session, symbol) for symbol in symbols}
+            securities = {ticker: get_or_create_security(session, ticker) for ticker in fetched}
+            for ticker, security in securities.items():
+                security.instrument_type = "INDEX" if ticker == "^NSEI" else "EQUITY"
             target_ids = [security.id for security in securities.values()]
-            session.execute(delete(HistoricalPrice).where(HistoricalPrice.security_id.in_(target_ids)))
-            session.execute(delete(CorporateAction).where(CorporateAction.security_id.in_(target_ids)))
-            session.execute(delete(DailyIndicatorSnapshot).where(DailyIndicatorSnapshot.security_id.in_(target_ids)))
 
-            price_rows = [
-                {"security_id": securities[symbol].id, "date": bar.date, "open": bar.open,
-                 "high": bar.high, "low": bar.low, "close": bar.close,
-                 "adjusted_close": bar.adjusted_close, "volume": bar.volume, "source": "upstox"}
-                for symbol, bars in fetched.items() for bar in bars
+            # These tables contain only market data and derived daily caches.
+            # The transaction restores them on any failure below.
+            session.execute(delete(HistoricalPrice))
+            session.execute(delete(CorporateAction))
+            session.execute(delete(DailyIndicatorSnapshot))
+
+            rows = [
+                {
+                    "security_id": securities[ticker].id,
+                    "date": bar.date,
+                    "open": bar.open,
+                    "high": bar.high,
+                    "low": bar.low,
+                    "close": bar.close,
+                    "adjusted_close": None,
+                    "volume": bar.volume,
+                    "source": "yfinance",
+                }
+                for ticker, bars in fetched.items()
+                for bar in bars
             ]
             dialect = session.get_bind().dialect.name
-            insert = pg_insert if dialect == "postgresql" else sqlite_insert if dialect == "sqlite" else None
-            if insert is None:
-                raise RuntimeError(f"Upstox import is not supported for database dialect: {dialect}")
+            if dialect not in {"postgresql", "sqlite"}:
+                raise RuntimeError(f"Yahoo replacement is not supported for database dialect: {dialect}")
+            insert = pg_insert if dialect == "postgresql" else sqlite_insert
             excluded = insert(HistoricalPrice).excluded
-            updates = {column: getattr(excluded, column) for column in (
-                "open", "high", "low", "close", "adjusted_close", "volume", "source", "ingested_at"
-            )}
-            for offset in range(0, len(price_rows), 5000):
-                _upsert(session, HistoricalPrice, price_rows[offset:offset + 5000], ["security_id", "date"], updates)
+            update_columns = {column: getattr(excluded, column) for column in
+                              ("open", "high", "low", "close", "adjusted_close", "volume", "source", "ingested_at")}
+            for offset in range(0, len(rows), 5000):
+                _upsert(session, HistoricalPrice, rows[offset:offset + 5000], ["security_id", "date"], update_columns)
 
             rebuild_indicator_snapshots(session, target_ids)
-            rebuild_relative_strength_snapshots(session)
             session.add(DataImport(
-                import_type="daily_prices", source="upstox", status="succeeded",
+                import_type="daily_prices",
+                source="yfinance",
+                status="succeeded",
                 finished_at=datetime.now(timezone.utc),
-                records_seen=len(price_rows), records_written=len(price_rows),
-                details={"symbols": len(symbols), "start_date": start.isoformat(), "end_date": end.isoformat()},
+                records_seen=len(rows),
+                records_written=len(rows),
+                details={
+                    "requested_tickers": len(tickers),
+                    "available_tickers": sorted(fetched),
+                    "unavailable_tickers": failures,
+                    "date_range": {
+                        "start": min(bar.date for bars in fetched.values() for bar in bars).isoformat(),
+                        "end": max(bar.date for bars in fetched.values() for bar in bars).isoformat(),
+                    },
+                    "stored_columns": ["date", "open", "high", "low", "close", "volume"],
+                },
             ))
             session.commit()
+            return len(rows)
         except Exception:
             session.rollback()
-            logger.exception("Upstox database replacement failed; transaction rolled back.")
-            with SessionLocal() as failed_session:
-                failed_session.add(DataImport(
-                    import_type="daily_prices", source="upstox", status="failed",
-                    finished_at=datetime.now(timezone.utc),
-                    details={"symbols": len(symbols), "start_date": start.isoformat(), "end_date": end.isoformat(),
-                             "error": "database replacement failed; see operator log"},
-                ))
-                failed_session.commit()
-            return 0, 1
-    logger.info("All %d instruments imported. Replaced target-universe history with %s through %s.", len(symbols), start, end)
-    return len(symbols), 0
+            logger.exception("Yahoo market-data replacement failed; database transaction rolled back")
+            raise
+
+
+def load_ticker_file(path: Path = TICKER_FILE, workers: int = 5) -> tuple[int, int, int]:
+    tickers = read_tickers(path)
+    fetched, failures = fetch_ticker_data(tickers, workers)
+    rows = replace_market_data(tickers, fetched, failures)
+    return len(fetched), len(failures), rows
 
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    parser = argparse.ArgumentParser(description="Replace the bundled universe prices with five years of Upstox candles.")
-    parser.add_argument("--start-date", type=date.fromisoformat, help="Defaults to five calendar years before end date.")
-    parser.add_argument("--end-date", type=date.fromisoformat, default=date.today())
-    parser.add_argument("--workers", type=int, default=5)
+    parser = argparse.ArgumentParser(description="Replace cloud market prices using Yahoo tickers from ticker.txt.")
+    parser.add_argument("--ticker-file", type=Path, default=TICKER_FILE)
+    parser.add_argument("--workers", type=int, default=3, help="Concurrent ticker downloads (1-8; default 3).")
     args = parser.parse_args()
-    try:
-        start = args.start_date or args.end_date.replace(year=args.end_date.year - 5)
-    except ValueError:
-        start = args.end_date.replace(year=args.end_date.year - 5, day=28)
-    _, failed = load_universe(start, args.end_date, args.workers)
-    if failed:
-        raise SystemExit(1)
+    imported, skipped, rows = load_ticker_file(args.ticker_file, args.workers)
+    logger.info("Replacement complete: %d tickers imported, %d unavailable, %d OHLCV rows stored.", imported, skipped, rows)
 
 
 if __name__ == "__main__":

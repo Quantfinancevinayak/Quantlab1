@@ -7,6 +7,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    BigInteger,
     Index,
     Integer,
     JSON,
@@ -54,7 +55,7 @@ class HistoricalPrice(Base):
     low: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
     close: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
     adjusted_close: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
-    volume: Mapped[int | None] = mapped_column(Integer)
+    volume: Mapped[int | None] = mapped_column(BigInteger)
     source: Mapped[str] = mapped_column(String(64), nullable=False)
     ingested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -104,6 +105,8 @@ class DailyIndicatorSnapshot(Base):
     historical_volatility: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
     parkinson_volatility: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
     relative_strength: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    rs_20: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
+    rs_55: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
     adx: Mapped[Decimal | None] = mapped_column(Numeric(28, 12))
     calculation_version: Mapped[str] = mapped_column(String(32), nullable=False, default="default-v1")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
@@ -181,6 +184,10 @@ class BacktestRun(Base):
     execution_parameters: Mapped[dict] = mapped_column(JSON, nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
     error_message: Mapped[str | None] = mapped_column(String(2000))
+    progress: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    phase: Mapped[str] = mapped_column(String(80), nullable=False, default="queued", server_default="queued")
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

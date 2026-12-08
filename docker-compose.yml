@@ -23,7 +23,6 @@ services:
       DIRECT_DATABASE_URL: ${DIRECT_DATABASE_URL:-}
       DATA_ADMIN_TOKEN: ${DATA_ADMIN_TOKEN:-}
       DATA_START_DATE: ${DATA_START_DATE:-2010-01-01}
-      UPSTOX_ACCESS_TOKEN: ${UPSTOX_ACCESS_TOKEN:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080}
     depends_on:
       db:
@@ -44,7 +43,19 @@ services:
       dockerfile: Dockerfile.backend
     command: ["python", "-m", "app.worker"]
     environment:
-      DATABASE_URL: ${DIRECT_DATABASE_URL:-${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-quantlab-local-only}@db:5432/${POSTGRES_DB:-quantlab}}}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-quantlab-local-only}@db:5432/${POSTGRES_DB:-quantlab}}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  data-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: ["python", "-m", "app.ingestion_worker"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-quantlab-local-only}@db:5432/${POSTGRES_DB:-quantlab}}
     depends_on:
       backend:
         condition: service_healthy

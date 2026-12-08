@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import date
 import math
+from typing import Callable
 
 import numpy as np
 import pandas as pd
@@ -201,6 +202,7 @@ def run_backtest(
     selected_by_date: dict[date, set[str]] | None = None,
     rebalance_dates_override: set[date] | None = None,
     calendar_override: list[date] | None = None,
+    progress_callback: Callable[[int, int], None] | None = None,
 ) -> BacktestOutput:
     """Simulate long-only positions. Signals at close t can fill no earlier than open t+1."""
     if persist_daily_positions is None:
@@ -222,6 +224,10 @@ def run_backtest(
             raise ValueError(f"{symbol} has fewer than two usable closes in the requested period")
 
     actions_by_symbol = actions_by_symbol or {}
+    events_by_date: dict[date, list[tuple[str, CorporateActionEvent]]] = {}
+    for symbol, events in actions_by_symbol.items():
+        for event in events:
+            events_by_date.setdefault(event.date, []).append((symbol, event))
     if prices_split_adjusted:
         prices = _restore_split_price_basis(prices, actions_by_symbol)
     signals = {
@@ -234,6 +240,14 @@ def run_backtest(
         )
         for symbol, frame in prices.items()
     }
+    entry_dates = {
+        symbol: set(signal.entries.index[signal.entries.to_numpy(dtype=bool)])
+        for symbol, signal in signals.items()
+    }
+    exit_dates = {
+        symbol: set(signal.exits.index[signal.exits.to_numpy(dtype=bool)])
+        for symbol, signal in signals.items()
+    }
     history_calendar = sorted(set().union(*(set(frame.index) for frame in prices.values())))
     calendar = sorted(set(calendar_override) if calendar_override is not None else set().union(*(
         set(frame.index[(frame.index >= request.start_date) & (frame.index <= request.end_date)])
@@ -241,6 +255,13 @@ def run_backtest(
     )))
     if len(calendar) < 2:
         raise ValueError("Backtest requires at least two trading sessions")
+    # The daily simulation revisits every symbol on every session. Align OHLC
+    # once so the hot loop uses compact numpy arrays rather than allocating a
+    # pandas Series for each scalar `.loc` call (or a large per-row Python map).
+    bars_by_symbol = {
+        symbol: frame.reindex(calendar)[["open", "close"]].to_numpy(copy=False)
+        for symbol, frame in prices.items()
+    }
     rebalance_dates = rebalance_dates_override or _rebalance_dates(history_calendar, request.rebalance_frequency)
     warnings: list[str] = []
     if strategy.universe.survivorship_biased:
@@ -259,10 +280,6 @@ def run_backtest(
     position_rows: list[dict] = []
     daily_rows: list[dict] = []
     gross_turnover = 0.0
-
-    def bar_at(symbol: str, day: date):
-        frame = prices.get(symbol)
-        return frame.loc[day] if frame is not None and day in frame.index else None
 
     def record_trade(symbol: str, side: str, reason: str, quantity: float, reference: float, day: date) -> float:
         nonlocal cash, gross_turnover
@@ -297,39 +314,36 @@ def run_backtest(
         })
         return costs["total"]
 
+    progress_interval = max(1, len(calendar) // 40)
     for index, day in enumerate(calendar):
+        if progress_callback and (index % progress_interval == 0 or index == len(calendar) - 1):
+            progress_callback(index + 1, len(calendar))
         decision_date = calendar[index - 1] if index > 0 else next(
             (candidate for candidate in reversed(history_calendar) if candidate < day), None
         )
         open_prices: dict[str, float] = {}
         close_prices: dict[str, float] = {}
-        for symbol in prices:
-            bar = bar_at(symbol, day)
-            if bar is None:
-                continue
-            if pd.notna(bar.get("open")) and float(bar["open"]) > 0:
-                open_prices[symbol] = float(bar["open"])
-            if pd.notna(bar.get("close")) and float(bar["close"]) > 0:
-                close_prices[symbol] = float(bar["close"])
+        for symbol, bars in bars_by_symbol.items():
+            open_value, close_value = bars[index]
+            if pd.notna(open_value) and open_value > 0:
+                open_prices[symbol] = float(open_value)
+            if pd.notna(close_value) and close_value > 0:
+                close_prices[symbol] = float(close_value)
 
         # Carry forward actions from the prior close, before today's open trades.
-        for symbol, events in actions_by_symbol.items():
-            for event in events:
-                if event.date != day:
-                    continue
-                if event.action_type.upper() == "DIVIDEND" and holdings.get(symbol, 0) > 0:
-                    cash += holdings[symbol] * float(event.amount)
-                elif event.action_type.upper() == "SPLIT" and holdings.get(symbol, 0) > 0:
-                    ratio = float(event.amount)
-                    if ratio <= 0:
-                        raise ValueError(f"Invalid split ratio for {symbol} on {day}")
-                    holdings[symbol] *= ratio
-                    average_cost[symbol] /= ratio
+        for symbol, event in events_by_date.get(day, ()):
+            if event.action_type.upper() == "DIVIDEND" and holdings.get(symbol, 0) > 0:
+                cash += holdings[symbol] * float(event.amount)
+            elif event.action_type.upper() == "SPLIT" and holdings.get(symbol, 0) > 0:
+                ratio = float(event.amount)
+                if ratio <= 0:
+                    raise ValueError(f"Invalid split ratio for {symbol} on {day}")
+                holdings[symbol] *= ratio
+                average_cost[symbol] /= ratio
 
         if decision_date is not None:
             for symbol in prices:
-                series = signals[symbol].exits
-                if decision_date in series.index and bool(series.loc[decision_date]):
+                if decision_date in exit_dates[symbol]:
                     pending_exits.add(symbol)
 
         # Exit conditions can trigger on any close; the resulting sale is next-session only.
@@ -356,9 +370,7 @@ def run_backtest(
                     continue
                 if selected_by_date is not None and symbol not in selected_by_date.get(decision_date, set()):
                     continue
-                entry = signals[symbol].entries
-                exiting = signals[symbol].exits
-                if decision_date in entry.index and bool(entry.loc[decision_date]) and not bool(exiting.loc[decision_date]):
+                if decision_date in entry_dates[symbol] and decision_date not in exit_dates[symbol]:
                     candidates.append(symbol)
             weights = _portfolio_weights(candidates, prices, decision_date, request)
             target = set(weights)
@@ -444,12 +456,12 @@ def run_backtest(
 
     final_day = calendar[-1]
     if final_day in rebalance_dates and any(
-        final_day in signals[symbol].entries.index and bool(signals[symbol].entries.loc[final_day])
+        final_day in entry_dates[symbol]
         for symbol in prices
     ):
         warnings.append("Final-session rebalance entries could not execute because no later session was supplied.")
     if holdings and any(
-        final_day in signals[symbol].exits.index and bool(signals[symbol].exits.loc[final_day])
+        final_day in exit_dates[symbol]
         for symbol in holdings
     ):
         warnings.append("Final-session exit signals could not execute because no later session was supplied.")
