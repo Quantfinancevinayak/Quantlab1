@@ -460,7 +460,6 @@ function ResultsPage({ runs, activeRun, status, detail, rebalanceSelections, onS
   const selections = Object.entries(rebalanceSelections).sort(([a], [b]) => a.localeCompare(b))
   const metadata = detail?.execution_metadata ?? {}
   const dataset = metadata.dataset_snapshot ?? {}
-  const qualityWarnings: string[] = detail?.data_warnings ?? []
   const estimateRange: number[] | undefined = metadata.preflight_snapshot?.runtime_estimate_range_seconds
   const totalTradePages = Math.max(1, Math.ceil(tradeTotal / 25))
   return <>
@@ -474,7 +473,6 @@ function ResultsPage({ runs, activeRun, status, detail, rebalanceSelections, onS
       {running && <button className="button danger-button" onClick={onCancel} disabled={cancelBusy}>{cancelBusy ? <LoaderCircle className="spin" size={15} /> : <X size={15} />}{detail?.cancel_requested ? 'Cancelling…' : 'Cancel run'}</button>}
     </section>
     {running && <section className="panel progress-panel"><div className="progress-copy"><strong>{detail?.phase ?? 'Waiting for worker'}</strong><span>{detail?.runtime_seconds != null ? `${formatDuration(detail.runtime_seconds)} elapsed` : 'Waiting in queue'}{detail?.queue_wait_seconds ? ` · ${formatDuration(detail.queue_wait_seconds)} queue wait` : ''}</span></div><div className="progress-track"><span style={{ width: `${Math.max(2, detail?.progress ?? 0)}%` }} /></div><div className="progress-caption"><span>Progress{estimateRange?.length === 2 ? ` · estimate ${formatDuration(estimateRange[0])}–${formatDuration(estimateRange[1])}` : ''}</span><strong>{detail?.progress ?? 0}%</strong></div></section>}
-    {qualityWarnings.length > 0 && <section className="quality-list">{qualityWarnings.map((warning: string) => <div className="quality-warning" key={warning}><ShieldCheck size={14} />{warning}</div>)}</section>}
     {metrics && <div className="metric-grid results-metrics"><MetricValue label="TOTAL RETURN" value={fmtPct(metrics.total_return)} tone="positive" /><MetricValue label="CAGR" value={fmtPct(metrics.cagr)} /><MetricValue label="SHARPE RATIO" value={fmtNum(metrics.sharpe)} /><MetricValue label="SORTINO RATIO" value={fmtNum(metrics.sortino)} /><MetricValue label="MAX DRAWDOWN" value={fmtPct(metrics.maximum_drawdown)} tone="negative" /><MetricValue label="TURNOVER" value={fmtNum(metrics.turnover)} /></div>}
     <section className="panel result-chart-panel">
       <div className="chart-panel-heading"><PanelHeading title={chartMode === 'equity' ? 'Portfolio vs benchmark' : 'Portfolio drawdown'} subtitle={equity.length ? `${equity.length.toLocaleString()} daily observations · fees and slippage included` : 'Daily performance view'} /><div className="chart-mode-toggle"><button className={chartMode === 'equity' ? 'selected' : ''} onClick={() => onChartMode('equity')}>Equity</button><button className={chartMode === 'drawdown' ? 'selected' : ''} onClick={() => onChartMode('drawdown')}>Drawdown</button></div></div>
