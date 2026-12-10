@@ -10,7 +10,7 @@ from app.db.session import SessionLocal
 from app.models import BacktestRun, HistoricalPrice, IndexConstituent, Security, Strategy
 from app.schemas.backtest import BacktestRequest
 from app.schemas.strategy import StrategyDefinition
-from app.services.backtest_service import _strategy_lookback, run_and_persist_backtest
+from app.services.backtest_service import BacktestCancelled, _strategy_lookback, run_and_persist_backtest
 from app.services.security_service import get_or_create_security
 from app.services.universe_service import resolve_universe
 
@@ -59,10 +59,17 @@ def recover_interrupted_jobs() -> None:
     before enabling this recovery step to avoid reclaiming a live job.
     """
     with SessionLocal.begin() as session:
+        now = datetime.now(timezone.utc)
         session.execute(
             update(BacktestRun)
-            .where(BacktestRun.status == "running")
-            .values(status="queued", error_message=None, finished_at=None)
+            .where(BacktestRun.status == "running", BacktestRun.cancel_requested_at.is_not(None))
+            .values(status="cancelled", phase="Cancelled", finished_at=now)
+        )
+        session.execute(
+            update(BacktestRun)
+            .where(BacktestRun.status == "running", BacktestRun.cancel_requested_at.is_(None))
+            .values(status="queued", phase="queued", progress=0, started_at=None,
+                    error_message=None, finished_at=None)
         )
 
 
@@ -78,6 +85,10 @@ def claim_job() -> BacktestRun | None:
         if job is None:
             return None
         job.status = "running"
+        job.phase = "Starting"
+        job.progress = max(job.progress, 1)
+        job.started_at = datetime.now(timezone.utc)
+        job.cancel_requested_at = None
         job.error_message = None
         session.commit()
         session.expunge(job)
@@ -86,20 +97,59 @@ def claim_job() -> BacktestRun | None:
 
 def execute_job(job: BacktestRun) -> None:
     try:
-        payload = BacktestRequest.model_validate(job.execution_parameters)
+        # execution_parameters also stores preflight and provenance metadata.
+        # Only the original request fields belong in the Pydantic request model.
+        request_data = {
+            key: value
+            for key, value in (job.execution_parameters or {}).items()
+            if key in BacktestRequest.model_fields
+        }
+        payload = BacktestRequest.model_validate(request_data)
         with SessionLocal() as session:
             attached_job = session.get(BacktestRun, job.id)
             if attached_job is None:
                 return
             ensure_job_data(session, payload)
-            run_and_persist_backtest(session, payload, run=attached_job)
+            last_written_progress = -5
+            last_written_phase = ""
+
+            def report_progress(percent: int, phase: str) -> None:
+                nonlocal last_written_progress, last_written_phase
+                current_percent = min(max(int(percent), 0), 99)
+                if current_percent < last_written_progress + 5 and phase == last_written_phase:
+                    return
+                cancelled = False
+                with SessionLocal.begin() as progress_session:
+                    current = progress_session.get(BacktestRun, job.id)
+                    if current is None:
+                        cancelled = True
+                    elif current.status == "cancelled" or current.cancel_requested_at is not None:
+                        current.status = "cancelled"
+                        current.phase = "Cancelled"
+                        current.finished_at = datetime.now(timezone.utc)
+                        cancelled = True
+                    elif current.status == "running":
+                        current.progress = current_percent
+                        current.phase = phase
+                        last_written_progress = current_percent
+                        last_written_phase = phase
+                if cancelled:
+                    raise BacktestCancelled(f"Backtest job {job.id} was cancelled")
+
+            report_progress(3, "Preparing data")
+            run_and_persist_backtest(session, payload, run=attached_job, progress_callback=report_progress)
+    except BacktestCancelled:
+        logger.info("Backtest job %s cancelled", job.id)
+        return
     except Exception as exc:
         logger.exception("Backtest job %s failed", job.id)
         with SessionLocal.begin() as session:
             failed = session.get(BacktestRun, job.id)
-            if failed is not None and failed.status not in {"completed", "failed"}:
+            if failed is not None and failed.status not in {"completed", "failed", "cancelled"}:
                 failed.status = "failed"
                 failed.error_message = str(exc)[:2000]
+                failed.phase = "Failed"
+                failed.progress = 100
                 failed.finished_at = datetime.now(timezone.utc)
 
 

@@ -5,7 +5,7 @@ from app.api.v1.backtests import (get_drawdown, get_equity_curve, get_metrics,
                                   get_positions, get_run, run as enqueue_backtest)
 from app.main import indicators
 from app.models import (BacktestMetric, BacktestRun, DailyPortfolioReturn,
-                        PortfolioPosition, Security, Strategy)
+                        HistoricalPrice, PortfolioPosition, Security, Strategy)
 from app.research.indicators import INDICATORS
 from app.schemas.backtest import BacktestRequest
 
@@ -20,6 +20,21 @@ def test_api_queues_backtest_and_exposes_results(session):
                                   "operator": "<", "right": {"type": "constant", "value": 0}}]},
     })
     session.add(strategy)
+    session.commit()
+    security = Security(symbol="ABC", exchange="NSE", instrument_type="EQUITY")
+    session.add(security)
+    session.flush()
+    session.add_all([
+        HistoricalPrice(
+            security_id=security.id, date=date(2026, 3, day), open=Decimal("10"),
+            high=Decimal("11"), low=Decimal("9"), close=Decimal("10"),
+            adjusted_close=Decimal("10"), volume=100, source="test",
+        ) for day in (30, 31)
+    ] + [HistoricalPrice(
+        security_id=security.id, date=date(2026, 4, 1), open=Decimal("10"),
+        high=Decimal("11"), low=Decimal("9"), close=Decimal("10"),
+        adjusted_close=Decimal("10"), volume=100, source="test",
+    )])
     session.commit()
 
     definitions = indicators()
@@ -60,9 +75,6 @@ def test_api_queues_backtest_and_exposes_results(session):
     assert len(curve["items"]) <= 2
     assert get_drawdown(run_id, limit=2000, offset=0, max_points=1500, db=session)["items"][0]["drawdown"] == 0
 
-    security = Security(symbol="ABC", exchange="NSE", instrument_type="EQUITY")
-    session.add(security)
-    session.flush()
     session.add(PortfolioPosition(
         backtest_run_id=run_id, date=date(2026, 4, 1), security_id=security.id,
         quantity=Decimal("2"), entry_price=Decimal("50"), market_value=Decimal("100"),

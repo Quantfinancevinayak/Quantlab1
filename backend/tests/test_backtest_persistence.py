@@ -145,6 +145,12 @@ def test_relative_strength_backtest_uses_stored_benchmark_and_persists_curve(ses
     assert session.query(BacktestMetric).filter_by(backtest_run_id=run.id).one()
     assert session.query(DailyPortfolioReturn).filter_by(backtest_run_id=run.id).count() == 12
     assert not any("No benchmark" in warning for warning in warnings)
+    ranking = run.execution_parameters["rebalance_scores"]["2026-03-31"]
+    assert ranking["top_n"] == 20
+    assert ranking["candidate_count"] == 1
+    assert ranking["selected"][0]["symbol"] == "ABC.NS"
+    assert ranking["weights"]["rs_20"] == 0.125
+    assert ranking["weights"]["rs_55"] == 0.125
 
 
 def test_point_in_time_run_only_loads_members_for_formation_dates(session):

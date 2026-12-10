@@ -2,7 +2,10 @@
 
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+import hashlib
 from itertools import groupby
+import json
+from typing import Callable
 
 import numpy as np
 import pandas as pd
@@ -14,13 +17,18 @@ from app.models import (
     HistoricalPrice, IndexConstituent, PortfolioPosition, Security, Strategy, Trade,
 )
 from app.research.backtest import CorporateActionEvent, _rebalance_dates, run_backtest
-from app.research.indicators import INDICATORS, required_lookback
+from app.research.indicators import INDICATORS, IndicatorEngine, required_lookback
+from app.research.ranking import SCORE_WEIGHTS, TOP_STOCK_COUNT, rank_candidates
 from app.research.signals import generate_signals
 from app.schemas.backtest import BacktestRequest
 from app.schemas.strategy import IndicatorOperand, StrategyDefinition
 from app.services.universe_service import resolve_universe
 from app.services.indicator_snapshots import rebuild_indicator_snapshots
 from app.repositories.prices import PriceRepository
+
+
+class BacktestCancelled(Exception):
+    """Raised at safe checkpoints after a user cancels a running simulation."""
 
 
 def _strategy_lookback(strategy: StrategyDefinition) -> int:
@@ -35,35 +43,45 @@ def _strategy_lookback(strategy: StrategyDefinition) -> int:
     return required
 
 
-def _frame(rows: list) -> pd.DataFrame:
-    return pd.DataFrame(
-        [
-            {
-                "open": float(row.open) if row.open is not None else np.nan,
-                "high": float(row.high) if row.high is not None else np.nan,
-                "low": float(row.low) if row.low is not None else np.nan,
-                "close": float(row.close) if row.close is not None else np.nan,
-                "adjusted_close": float(row.adjusted_close) if row.adjusted_close is not None else np.nan,
-                "volume": float(row.volume) if row.volume is not None else np.nan,
-            }
-            for row in rows
-        ],
-        index=pd.to_datetime([row.date for row in rows]),
-    )
+def _projected_price_frame(rows: list[tuple], *, security_id_first: bool = False) -> pd.DataFrame:
+    """Build OHLCV frame from narrow SQL tuples without ORM object overhead."""
+    date_offset = 1 if security_id_first else 0
+    value_offset = date_offset + 1
+    value_columns = ("open", "high", "low", "close", "adjusted_close", "volume")
+    return pd.DataFrame.from_records(
+        [row[value_offset:value_offset + len(value_columns)] for row in rows],
+        columns=value_columns,
+        index=pd.to_datetime([row[date_offset] for row in rows]),
+    ).apply(pd.to_numeric, errors="coerce")
 
 
-def _feature_frame(rows: list) -> tuple[pd.DataFrame, dict[str, pd.Series]]:
-    dates = [row.date for row in rows]
-    frame = pd.DataFrame(
-        [{field: getattr(row, field) for field in
-          ("open", "high", "low", "close", "adjusted_close", "volume")} for row in rows],
+def _feature_frame(rows: list[tuple], indicator_names: list[str]) -> tuple[pd.DataFrame, dict[str, pd.Series]]:
+    columns = ["open", "high", "low", "close", "adjusted_close", "volume"]
+    dates = [row[1] for row in rows]
+    frame = pd.DataFrame.from_records(
+        [row[2:8] for row in rows],
+        columns=columns,
         index=dates,
     ).apply(pd.to_numeric, errors="coerce")
     indicators = {
-        name: pd.Series([getattr(row, name.lower()) for row in rows], index=dates, dtype=float)
-        for name in INDICATORS
+        name.upper(): pd.Series([row[8 + offset] for row in rows], index=dates, dtype=float)
+        for offset, name in enumerate(indicator_names)
     }
     return frame, indicators
+
+
+def _default_snapshot_indicators(strategy: StrategyDefinition) -> list[str]:
+    """Return only fixed-default snapshot fields usable by this strategy."""
+    names: set[str] = set()
+    for rules in (strategy.entry, strategy.exit):
+        for condition in rules.conditions:
+            for operand in (condition.left, condition.right):
+                if not isinstance(operand, IndicatorOperand):
+                    continue
+                defaults = INDICATORS[operand.name][1]
+                if {**defaults, **operand.parameters} == defaults:
+                    names.add(operand.name.lower())
+    return sorted(names)
 
 
 def _as_decimal(value: float | None) -> Decimal | None:
@@ -73,8 +91,13 @@ def _as_decimal(value: float | None) -> Decimal | None:
 
 
 def run_and_persist_backtest(
-    session: Session, payload: BacktestRequest, run: BacktestRun | None = None
+    session: Session,
+    payload: BacktestRequest,
+    run: BacktestRun | None = None,
+    progress_callback: Callable[[int, str], None] | None = None,
 ) -> tuple[BacktestRun, list[str]]:
+    report_progress = progress_callback or (lambda _percent, _phase: None)
+    report_progress(3, "Validating strategy and data")
     strategy_row = session.get(Strategy, payload.strategy_id)
     if strategy_row is None:
         raise ValueError(f"Strategy {payload.strategy_id} does not exist")
@@ -109,7 +132,10 @@ def run_and_persist_backtest(
         raise ValueError(f"Universe has exchange-ambiguous symbols: {', '.join(duplicate_symbols[:10])}")
     security_by_symbol = {security.symbol: security for security in securities}
     missing_securities = sorted(requested_symbols - set(security_by_symbol))
-    warnings = []
+    warnings = list(
+        (run.execution_parameters or {}).get("preflight_snapshot", {}).get("warnings", [])
+        if run is not None else []
+    )
     if missing_securities:
         warnings.append(f"{len(missing_securities)} universe symbols are missing from the security master.")
     if not security_by_symbol:
@@ -153,8 +179,10 @@ def run_and_persist_backtest(
         if benchmark_security is None:
             raise ValueError(f"Benchmark {payload.benchmark_symbol} is not in the security master")
         benchmark_rows = list(
-            session.scalars(
-                select(HistoricalPrice)
+            session.execute(
+                select(HistoricalPrice.date, HistoricalPrice.open, HistoricalPrice.high,
+                       HistoricalPrice.low, HistoricalPrice.close, HistoricalPrice.adjusted_close,
+                       HistoricalPrice.volume)
                 .where(
                     HistoricalPrice.security_id == benchmark_security.id,
                     HistoricalPrice.date >= query_start,
@@ -164,7 +192,7 @@ def run_and_persist_backtest(
             )
         )
         if benchmark_rows:
-            benchmark_frame = _frame(benchmark_rows)
+            benchmark_frame = _projected_price_frame(benchmark_rows)
             benchmark = benchmark_frame["adjusted_close"].where(
                 benchmark_frame["adjusted_close"].notna(), benchmark_frame["close"]
             )
@@ -177,29 +205,62 @@ def run_and_persist_backtest(
     # once. The former implementation repeated this query and indicator generation
     # for every rebalance date, which dominated multi-year backtest runtime.
     selected_by_date: dict[date, set[str]] = {}
+    ranking_by_date: dict[date, list[dict]] = {}
     screen_symbols: set[str] = set()
-    signal_rows = session.scalars(
-        select(HistoricalPrice)
+    signal_rows = session.execute(
+        select(HistoricalPrice.security_id, HistoricalPrice.date, HistoricalPrice.open,
+               HistoricalPrice.high, HistoricalPrice.low, HistoricalPrice.close,
+               HistoricalPrice.adjusted_close, HistoricalPrice.volume)
         .where(HistoricalPrice.security_id.in_(security_ids),
                HistoricalPrice.date >= query_start,
                HistoricalPrice.date <= payload.end_date)
         .order_by(HistoricalPrice.security_id, HistoricalPrice.date)
     ).yield_per(10_000)
     signal_maps: dict[str, tuple[pd.Series, pd.Series]] = {}
+    ranking_factors_by_symbol: dict[str, dict[date, dict[str, float | None]]] = {}
+    coverage_by_symbol: dict[str, tuple[date, date, int]] = {}
+    indicator_engine = IndicatorEngine()
     try:
-        for security_id, rows in groupby(signal_rows, key=lambda row: row.security_id):
+        for scanned, (security_id, rows) in enumerate(groupby(signal_rows, key=lambda row: row[0]), start=1):
             symbol = symbol_by_id.get(security_id)
             if symbol is None:
                 continue
             screen_symbols.add(symbol)
-            frame = _frame(list(rows))
+            frame = _projected_price_frame(list(rows), security_id_first=True)
             frame.index = [day.date() for day in frame.index]
+            if len(frame.index):
+                coverage_by_symbol[symbol] = (frame.index[0], frame.index[-1], len(frame.index))
             signals = generate_signals(strategy, frame, benchmark)
             signal_maps[symbol] = (signals.entries, signals.exits)
+            rsi = indicator_engine.calculate(frame, "RSI", {"period": 14})
+            rsi_mean = rsi.rolling(20, min_periods=20).mean()
+            rsi_std = rsi.rolling(20, min_periods=20).std(ddof=1).replace(0, np.nan)
+            factors = {
+                "rsi_zscore": (rsi - rsi_mean) / rsi_std,
+                "historical_volatility": indicator_engine.calculate(frame, "HISTORICAL_VOLATILITY", {"period": 20}),
+                "adx": indicator_engine.calculate(frame, "ADX", {"period": 14}),
+            }
+            try:
+                factors["rs_20"] = indicator_engine.calculate(frame, "RS_20", {"period": 20}, benchmark)
+                factors["rs_55"] = indicator_engine.calculate(frame, "RS_55", {"period": 55}, benchmark)
+            except ValueError:
+                # Without a benchmark, relative-strength components receive neutral scores.
+                factors["rs_20"] = pd.Series(np.nan, index=frame.index)
+                factors["rs_55"] = pd.Series(np.nan, index=frame.index)
+            ranking_factors_by_symbol[symbol] = {
+                day: {
+                    name: (float(series.loc[day]) if day in series.index and pd.notna(series.loc[day]) else None)
+                    for name, series in factors.items()
+                }
+                for day in formation_dates
+            }
+            if scanned % max(1, len(security_ids) // 40) == 0 or scanned == len(security_ids):
+                report_progress(8 + int(25 * scanned / max(len(security_ids), 1)), "Calculating universe signals")
     finally:
         signal_rows.close()
     if not screen_symbols:
         raise ValueError("No stored daily prices are available for the requested universe and date range")
+    report_progress(36, "Ranking rebalance candidates")
     no_prices = sorted(set(security_by_symbol) - screen_symbols)
     if no_prices:
         warnings.append(f"{len(no_prices)} universe securities have no stored daily prices.")
@@ -221,12 +282,19 @@ def run_and_persist_backtest(
 
     for formation_date in sorted(formation_dates):
         eligible = allowed_by_date.get(formation_date, screen_symbols) if allowed_by_date is not None else screen_symbols
-        selected_by_date[formation_date] = {
+        passing = {
             symbol for symbol in eligible
             if symbol in signal_maps
             and bool(signal_maps[symbol][0].get(formation_date, False))
             and not bool(signal_maps[symbol][1].get(formation_date, False))
         }
+        factors = {
+            symbol: ranking_factors_by_symbol.get(symbol, {}).get(formation_date, {})
+            for symbol in passing
+        }
+        ranked = rank_candidates(factors, TOP_STOCK_COUNT)
+        selected_by_date[formation_date] = {row["symbol"] for row in ranked}
+        ranking_by_date[formation_date] = ranked
 
     selected_symbols = set().union(*selected_by_date.values()) if selected_by_date else set()
     if not selected_symbols:
@@ -235,32 +303,50 @@ def run_and_persist_backtest(
         warnings.append("No stocks matched the entry conditions; the portfolio remains in cash.")
 
     selected_ids = [security_by_symbol[symbol].id for symbol in selected_symbols]
-    selected_snapshots = session.scalars(
-        select(DailyIndicatorSnapshot)
+    report_progress(40, "Loading selected stocks and indicators")
+    snapshot_indicators = _default_snapshot_indicators(strategy)
+    snapshot_columns = [
+        DailyIndicatorSnapshot.security_id,
+        DailyIndicatorSnapshot.date,
+        DailyIndicatorSnapshot.open,
+        DailyIndicatorSnapshot.high,
+        DailyIndicatorSnapshot.low,
+        DailyIndicatorSnapshot.close,
+        DailyIndicatorSnapshot.adjusted_close,
+        DailyIndicatorSnapshot.volume,
+        *(getattr(DailyIndicatorSnapshot, name) for name in snapshot_indicators),
+    ]
+    selected_snapshots = session.execute(
+        select(*snapshot_columns)
         .where(DailyIndicatorSnapshot.security_id.in_(selected_ids),
                DailyIndicatorSnapshot.date >= query_start,
                DailyIndicatorSnapshot.date <= payload.end_date)
         .order_by(DailyIndicatorSnapshot.security_id, DailyIndicatorSnapshot.date)
-    ).all()
-    rows_by_symbol: dict[str, list] = {}
-    for snapshot in selected_snapshots:
-        symbol = symbol_by_id.get(snapshot.security_id)
-        if symbol is not None:
-            rows_by_symbol.setdefault(symbol, []).append(snapshot)
+    ).yield_per(10_000)
     feature_frames: dict[str, pd.DataFrame] = {}
     indicator_values_by_symbol: dict[str, dict[str, pd.Series]] = {}
-    for symbol, rows in rows_by_symbol.items():
-        feature_frames[symbol], indicator_values_by_symbol[symbol] = _feature_frame(rows)
-        if (payload.benchmark_symbol or "").strip().upper() != "^NSEI":
-            # Snapshots use ^NSEI as their default benchmark; custom benchmarks must be recalculated.
-            indicator_values_by_symbol[symbol].pop("RELATIVE_STRENGTH", None)
+    try:
+        for security_id, rows in groupby(selected_snapshots, key=lambda row: row[0]):
+            symbol = symbol_by_id.get(security_id)
+            if symbol is None:
+                continue
+            feature_frames[symbol], indicator_values_by_symbol[symbol] = _feature_frame(
+                list(rows), snapshot_indicators
+            )
+            if (payload.benchmark_symbol or "").strip().upper() != "^NSEI":
+                # Snapshots use ^NSEI as their default benchmark; custom benchmarks must be recalculated.
+                indicator_values_by_symbol[symbol].pop("RELATIVE_STRENGTH", None)
+                indicator_values_by_symbol[symbol].pop("RS_20", None)
+                indicator_values_by_symbol[symbol].pop("RS_55", None)
+    finally:
+        selected_snapshots.close()
     price_rows = PriceRepository(session).iter_prices(selected_ids, query_start, payload.end_date)
     prices_by_symbol = {}
     try:
-        for security_id, rows in groupby(price_rows, key=lambda row: row.security_id):
+        for security_id, rows in groupby(price_rows, key=lambda row: row[0]):
             symbol = symbol_by_id.get(security_id)
             if symbol is not None:
-                prices_by_symbol[symbol] = _frame(list(rows))
+                prices_by_symbol[symbol] = _projected_price_frame(list(rows), security_id_first=True)
     finally:
         price_rows.close()
     if not prices_by_symbol:
@@ -298,6 +384,11 @@ def run_and_persist_backtest(
     # Release the read transaction before CPU-heavy signal generation and simulation.
     session.commit()
     try:
+        report_progress(47, "Starting portfolio simulation")
+
+        def simulation_progress(done: int, total: int) -> None:
+            report_progress(47 + int(46 * done / max(total, 1)), "Simulating portfolio")
+
         output = run_backtest(
             strategy,
             prices_by_symbol,
@@ -317,8 +408,17 @@ def run_and_persist_backtest(
             selected_by_date=selected_by_date,
             rebalance_dates_override=formation_dates,
             calendar_override=[day for day in sessions if payload.start_date <= day <= payload.end_date],
+            progress_callback=simulation_progress,
         )
         warnings.extend(output.warnings)
+        if (payload.end_date - payload.start_date).days < 365 * 3:
+            warnings.append("Short backtest window: results may not cover enough market regimes.")
+        if output.metrics["total_trades"] < 30:
+            warnings.append("Fewer than 30 trades were generated; performance statistics may be unstable.")
+        if output.metrics["maximum_drawdown"] is not None and output.metrics["maximum_drawdown"] <= -0.5:
+            warnings.append("The backtest experienced a drawdown of 50% or more.")
+        if not payload.benchmark_symbol:
+            warnings.append("No benchmark was selected; relative-strength ranking uses neutral values.")
         if selection.mode == "point_in_time":
             imported_index = session.scalar(
                 select(IndexConstituent.id).where(IndexConstituent.index_name == selection.name).limit(1)
@@ -326,8 +426,37 @@ def run_and_persist_backtest(
             if imported_index is None:
                 warnings.append(f"No point-in-time history is imported for index {selection.name}.")
 
+        report_progress(95, "Saving metrics, trades, and equity curve")
+        strategy_snapshot = strategy_row.configuration_json
+        strategy_fingerprint = hashlib.sha256(
+            json.dumps(strategy_snapshot, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        coverage_dates = [date_range for date_range, _, _ in coverage_by_symbol.values()]
+        coverage_last_dates = [last_date for _, last_date, _ in coverage_by_symbol.values()]
         run.execution_parameters = {
             **payload.model_dump(mode="json"),
+            "preflight_snapshot": run.execution_parameters.get("preflight_snapshot", {}),
+            "strategy_snapshot": strategy_snapshot,
+            "strategy_fingerprint": strategy_fingerprint,
+            "engine_version": "0.4.0",
+            "dataset_snapshot": {
+                "captured_at": datetime.now(timezone.utc).isoformat(),
+                "source": "historical_prices",
+                "universe_symbol_count": len(security_by_symbol),
+                "symbols_with_prices": len(coverage_by_symbol),
+                "price_rows_loaded": sum(row_count for _, _, row_count in coverage_by_symbol.values()),
+                "first_price_date": min(coverage_dates).isoformat() if coverage_dates else None,
+                "last_price_date": max(coverage_last_dates).isoformat() if coverage_last_dates else None,
+            },
+            "portfolio_ranking": {
+                "method": "cross_sectional_percentile",
+                "top_n": TOP_STOCK_COUNT,
+                "factor_weights": SCORE_WEIGHTS,
+                "rsi_zscore_window": 20,
+                "volatility_direction": "lower_is_better",
+                "relative_strength_benchmark": payload.benchmark_symbol or "^NSEI",
+                "rerank_on_each_rebalance": True,
+            },
             "universe_mode": selection.mode,
             "universe_version": selection.version,
             "universe_completeness": selection.completeness,
@@ -336,8 +465,23 @@ def run_and_persist_backtest(
             "rebalance_selections": {
                 day.isoformat(): sorted(symbols) for day, symbols in sorted(selected_by_date.items())
             },
+            "rebalance_scores": {
+                day.isoformat(): {
+                    "candidate_count": sum(
+                        1 for symbol in (allowed_by_date.get(day, screen_symbols) if allowed_by_date is not None else screen_symbols)
+                        if symbol in signal_maps and bool(signal_maps[symbol][0].get(day, False))
+                        and not bool(signal_maps[symbol][1].get(day, False))
+                    ),
+                    "top_n": TOP_STOCK_COUNT,
+                    "weights": SCORE_WEIGHTS,
+                    "selected": ranking_by_date.get(day, []),
+                }
+                for day in sorted(formation_dates)
+            },
         }
         run.status = "completed"
+        run.progress = 100
+        run.phase = "Completed"
         run.finished_at = datetime.now(timezone.utc)
 
         session.add(BacktestMetric(
@@ -388,8 +532,10 @@ def run_and_persist_backtest(
     except Exception as exc:
         session.rollback()
         failed = session.get(BacktestRun, run.id)
-        if failed is not None:
+        if failed is not None and failed.status != "cancelled":
             failed.status = "failed"
+            failed.progress = 100
+            failed.phase = "Failed"
             failed.error_message = str(exc)[:2000]
             failed.finished_at = datetime.now(timezone.utc)
             session.commit()

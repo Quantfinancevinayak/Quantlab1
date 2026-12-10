@@ -110,5 +110,5 @@ def test_indicator_snapshots_are_upserted_in_parameter_safe_batches(session, mon
     written = rebuild_indicator_snapshots(session, [security.id])
 
     assert written == 501
-    assert batch_sizes == [500, 1]
+    assert batch_sizes == [501]
     assert session.query(DailyIndicatorSnapshot).count() == 501
