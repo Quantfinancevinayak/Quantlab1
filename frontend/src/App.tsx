@@ -379,6 +379,7 @@ function ValidationReport({ result }: { result: AnyRecord }) {
   const partitions = Array.isArray(report.partitions) ? report.partitions : []
   return <div className="validation-report">
     {metricCards.length > 0 && <div className="validation-summary-grid">{metricCards.map(([label, value]) => <div className="validation-summary-card" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}
+    {(result.validation_method === 'timeseries_cv' || result.validation_method === 'purged_cv') && folds.length > 0 && <RobustnessFingerprint folds={folds} />}
     {report.interpretation && <div className="validation-interpretation"><ShieldCheck size={16} /><p>{report.interpretation}</p></div>}
     {folds.length > 0 && <div className="validation-table-wrap"><h4>Fold results</h4><div className="table-scroll"><table><thead><tr><th>FOLD</th><th>TEST WINDOW</th><th>TRAIN DAYS</th><th>TEST DAYS</th><th>TEST RETURN</th><th>TEST SHARPE</th><th>MAX DRAWDOWN</th></tr></thead><tbody>{folds.map((fold: AnyRecord, index: number) => { const test = fold.test_metrics ?? fold.oos_metrics ?? {}; const trainCount = fold.train_observations_after_purge ?? fold.train_metrics?.observations ?? '—'; return <tr key={fold.fold ?? index}><td>{fold.fold ?? index + 1}</td><td>{fold.test_start ?? '—'}{fold.test_end ? ` → ${fold.test_end}` : ''}</td><td>{trainCount}</td><td>{fold.test_observations ?? test.observations ?? '—'}</td><td>{fmtPct(test.total_return)}</td><td>{fmtNum(test.sharpe)}</td><td>{fmtPct(test.max_drawdown)}</td></tr> })}</tbody></table></div></div>}
     {splits.length > 0 && <div className="validation-table-wrap"><h4>Purged split results</h4><div className="table-scroll"><table><thead><tr><th>SPLIT</th><th>TEST GROUPS</th><th>TRAIN DAYS AFTER PURGE</th><th>OOS RETURN</th><th>OOS SHARPE</th><th>MAX DRAWDOWN</th></tr></thead><tbody>{splits.map((split: AnyRecord, index: number) => <tr key={index}><td>{index + 1}</td><td>{(split.test_groups ?? []).map((group: number) => group + 1).join(', ') || '—'}</td><td>{split.train_observations_after_purge ?? '—'}</td><td>{fmtPct(split.oos_metrics?.total_return)}</td><td>{fmtNum(split.oos_metrics?.sharpe)}</td><td>{fmtPct(split.oos_metrics?.max_drawdown)}</td></tr>)}</tbody></table></div></div>}
@@ -388,6 +389,30 @@ function ValidationReport({ result }: { result: AnyRecord }) {
     {report.method_note && <p className="validation-method-note">{report.method_note}</p>}
     {metricCards.length === 0 && !folds.length && !splits.length && !points.length && !partitions.length && <EmptyRows text="This analysis returned no reportable metrics." />}
   </div>
+}
+function RobustnessFingerprint({ folds }: { folds: AnyRecord[] }) {
+  const observations = folds.map((fold, index) => ({ label: String(fold.fold ?? index + 1), train: fold.train_metrics?.sharpe, test: (fold.test_metrics ?? fold.oos_metrics)?.sharpe, return: (fold.test_metrics ?? fold.oos_metrics)?.total_return })).filter((fold) => typeof fold.test === 'number')
+  if (!observations.length) return null
+  const sorted = observations.map((fold) => fold.test as number).sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  const median = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+  const positive = observations.filter((fold) => (fold.test as number) > 0).length
+  const rate = positive / observations.length
+  const returns = observations.map((fold) => fold.return).filter((value): value is number => typeof value === 'number').sort((a, b) => a - b)
+  const medianReturn = returns.length ? returns[Math.floor(returns.length / 2)] : null
+  const trainFolds = observations.filter((fold) => typeof fold.train === 'number')
+  const meanTrain = trainFolds.length ? trainFolds.reduce((sum, fold) => sum + (fold.train as number), 0) / trainFolds.length : null
+  const meanTest = observations.reduce((sum, fold) => sum + (fold.test as number), 0) / observations.length
+  const checks = [
+    { label: 'Consistency', detail: `${positive}/${observations.length} folds have positive test Sharpe`, pass: rate >= .7 },
+    { label: 'Out-of-sample return', detail: medianReturn == null ? 'Return data unavailable' : `Median held-out return ${fmtPct(medianReturn)}`, pass: medianReturn != null && medianReturn > 0 },
+    { label: 'Train-to-test hold', detail: meanTrain == null ? 'Training Sharpe unavailable' : `Mean Sharpe ${meanTrain.toFixed(2)} → ${meanTest.toFixed(2)}`, pass: meanTrain != null && meanTrain > 0 && meanTest >= meanTrain * .5 },
+  ]
+  const passed = checks.filter((check) => check.pass).length
+  const title = observations.length < 3 ? 'Early read' : passed === 3 ? 'Robust across tested folds' : passed === 2 ? 'Promising, with a weak spot' : 'Robustness not established'
+  const tone = observations.length < 3 ? 'limited' : passed === 3 ? 'strong' : passed === 2 ? 'mixed' : 'weak'
+  const maxAbs = Math.max(...observations.map((fold) => Math.abs(fold.test as number)), .25)
+  return <section className={`robustness-fingerprint ${tone}`} aria-label="Cross-validation robustness fingerprint"><div className="fingerprint-heading"><div><span className="fingerprint-kicker">OUT-OF-SAMPLE EVIDENCE</span><h4>Robustness fingerprint</h4><p>Each tile is one held-out fold. Color shows whether its Sharpe was positive; height shows its magnitude.</p></div><strong className="fingerprint-verdict">{title}</strong></div><div className="fingerprint-checks">{checks.map((check) => <div className={check.pass ? 'check-pass' : 'check-review'} key={check.label}><span>{check.pass ? '✓' : '•'}</span><div><strong>{check.label}</strong><small>{check.detail}</small></div><b>{check.pass ? 'PASS' : 'REVIEW'}</b></div>)}</div><div className="fingerprint-metrics"><div><span>MEDIAN TEST SHARPE</span><strong>{median.toFixed(2)}</strong></div><div><span>MEDIAN TEST RETURN</span><strong>{medianReturn == null ? '—' : fmtPct(medianReturn)}</strong></div><div><span>CHECKS PASSED</span><strong>{passed}/3</strong></div></div><div className="fingerprint-strip" role="img" aria-label={`${positive} of ${observations.length} folds had positive out-of-sample Sharpe`}>{observations.map((fold) => <div className={`fingerprint-fold ${(fold.test as number) > 0 ? 'positive' : 'negative'}`} key={fold.label} title={`Fold ${fold.label}: OOS Sharpe ${(fold.test as number).toFixed(2)}${typeof fold.return === 'number' ? ` · Return ${(fold.return * 100).toFixed(1)}%` : ''}`}><span>{fold.label}</span><i style={{ height: `${Math.max(10, Math.abs(fold.test as number) / maxAbs * 100)}%` }} /></div>)}</div><p className="fingerprint-caveat">“Robust” requires at least three folds and all checks: 70% positive test Sharpe, positive median held-out return, and mean test Sharpe retaining at least half of a positive mean training Sharpe. This heuristic is not a guarantee of future returns.</p></section>
 }
 function fmtPct(value: unknown) { return typeof value === 'number' ? `${(value * 100).toFixed(2)}%` : '—' }
 function fmtNum(value: unknown) { return typeof value === 'number' ? value.toFixed(2) : '—' }
