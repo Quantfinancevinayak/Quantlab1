@@ -108,11 +108,21 @@ class YFinanceProvider:
 
 
 class YFinanceDownloadProvider:
-    """Download each requested Yahoo ticker's available full daily OHLCV history."""
+    """Download full initial history or a bounded daily-price update from Yahoo."""
 
     name = "yfinance"
 
     def fetch_max_daily(self, ticker: str) -> list[DailyBar]:
+        return self._download(ticker, period="max")
+
+    def fetch_daily(self, ticker: str, start: date, end_exclusive: date) -> list[DailyBar]:
+        if end_exclusive <= start:
+            return []
+        return self._download(
+            ticker, start=start.isoformat(), end=end_exclusive.isoformat()
+        )
+
+    def _download(self, ticker: str, **date_range) -> list[DailyBar]:
         import yfinance as yf
 
         # Use the caller's requested max-history download; Yahoo may return partial
@@ -127,7 +137,8 @@ class YFinanceDownloadProvider:
                     # installed yfinance/pandas versions and do not affect downloaded rows.
                     warnings.simplefilter("ignore")
                     frame = yf.download(
-                        ticker, period="max", interval="1d", progress=False, threads=False, timeout=30,
+                        ticker, **date_range, interval="1d", auto_adjust=False,
+                        progress=False, threads=False, timeout=30,
                     )
                 if frame is not None and not frame.empty:
                     break
@@ -139,7 +150,7 @@ class YFinanceDownloadProvider:
         if frame is None or frame.empty:
             return []
 
-        fields = {"open", "high", "low", "close", "volume"}
+        fields = {"open", "high", "low", "close", "adj close", "adj_close", "volume"}
         if isinstance(frame.columns, pd.MultiIndex):
             flattened = []
             for column in frame.columns:
@@ -150,6 +161,7 @@ class YFinanceDownloadProvider:
             frame.columns = flattened
         else:
             frame.columns = [str(column).strip().lower() for column in frame.columns]
+        frame.columns = ["adj_close" if column == "adj close" else column for column in frame.columns]
 
         bars = []
         for timestamp, row in frame.iterrows():
@@ -164,7 +176,7 @@ class YFinanceDownloadProvider:
                 high=_decimal(row.get("high")),
                 low=_decimal(row.get("low")),
                 close=close,
-                adjusted_close=None,
+                adjusted_close=_decimal(row.get("adj_close")),
                 volume=int(volume) if volume is not None else None,
             ))
         bars.sort(key=lambda bar: bar.date)

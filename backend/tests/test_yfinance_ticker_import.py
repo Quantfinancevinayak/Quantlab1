@@ -29,9 +29,9 @@ def test_empty_ticker_file_fails_before_data_replacement(tmp_path: Path):
 
 def test_yfinance_download_provider_uses_max_daily_and_stores_only_ohlcv(monkeypatch):
     frame = pd.DataFrame(
-        [[10, 12, 9, 11, 100], [11, 13, 10, 12, 150]],
+        [[10, 12, 9, 11, 10.5, 100], [11, 13, 10, 12, 11.5, 150]],
         columns=pd.MultiIndex.from_product(
-            [["Open", "High", "Low", "Close", "Volume"], ["ABC.NS"]]
+            [["Open", "High", "Low", "Close", "Adj Close", "Volume"], ["ABC.NS"]]
         ),
         index=pd.to_datetime(["2024-01-02", "2024-01-03"]),
     )
@@ -43,7 +43,8 @@ def test_yfinance_download_provider_uses_max_daily_and_stores_only_ohlcv(monkeyp
     bars = YFinanceDownloadProvider().fetch_max_daily("ABC.NS")
 
     assert calls == [("ABC.NS", {
-        "period": "max", "interval": "1d", "progress": False, "threads": False, "timeout": 30,
+        "period": "max", "interval": "1d", "auto_adjust": False,
+        "progress": False, "threads": False, "timeout": 30,
     })]
     assert [bar.date for bar in bars] == [date(2024, 1, 2), date(2024, 1, 3)]
     assert bars[0].open == Decimal("10")
@@ -51,7 +52,31 @@ def test_yfinance_download_provider_uses_max_daily_and_stores_only_ohlcv(monkeyp
     assert bars[0].low == Decimal("9")
     assert bars[0].close == Decimal("11")
     assert bars[0].volume == 100
-    assert bars[0].adjusted_close is None
+    assert bars[0].adjusted_close == Decimal("10.5")
+
+
+def test_yfinance_provider_fetches_only_the_requested_incremental_window(monkeypatch):
+    frame = pd.DataFrame(
+        [[10, 12, 9, 11, 10.5, 100]],
+        columns=pd.MultiIndex.from_product(
+            [["Open", "High", "Low", "Close", "Adj Close", "Volume"], ["ABC.NS"]]
+        ),
+        index=pd.to_datetime(["2024-01-03"]),
+    )
+    calls = []
+    monkeypatch.setitem(__import__("sys").modules, "yfinance", SimpleNamespace(
+        download=lambda ticker, **kwargs: calls.append((ticker, kwargs)) or frame
+    ))
+
+    bars = YFinanceDownloadProvider().fetch_daily(
+        "ABC.NS", date(2024, 1, 2), date(2024, 1, 5)
+    )
+
+    assert calls == [("ABC.NS", {
+        "start": "2024-01-02", "end": "2024-01-05", "interval": "1d",
+        "auto_adjust": False, "progress": False, "threads": False, "timeout": 30,
+    })]
+    assert [bar.date for bar in bars] == [date(2024, 1, 3)]
 
 
 def test_replace_market_data_replaces_prices_and_only_persists_raw_ohlcv(session, monkeypatch):

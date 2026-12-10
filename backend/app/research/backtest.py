@@ -64,6 +64,11 @@ def _restore_split_price_basis(
             for column in ("open", "high", "low", "close"):
                 restored[symbol].loc[before_split, column] *= ratio
             if "volume" in restored[symbol]:
+                # Split adjustment can produce fractional share counts; promote integer
+                # provider volumes before assignment (newer pandas rejects upcasting).
+                restored[symbol]["volume"] = pd.to_numeric(
+                    restored[symbol]["volume"], errors="coerce"
+                ).astype("float64")
                 restored[symbol].loc[before_split, "volume"] /= ratio
     return restored
 

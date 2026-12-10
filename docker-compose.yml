@@ -19,11 +19,16 @@ services:
       context: .
       dockerfile: Dockerfile.backend
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-quantlab-local-only}@db:5432/${POSTGRES_DB:-quantlab}}
-      DIRECT_DATABASE_URL: ${DIRECT_DATABASE_URL:-}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-quantlab-local-only}@db:5432/${POSTGRES_DB:-quantlab}
+      DIRECT_DATABASE_URL: ""
       DATA_ADMIN_TOKEN: ${DATA_ADMIN_TOKEN:-}
       DATA_START_DATE: ${DATA_START_DATE:-2010-01-01}
+      MARKET_DATA_DIR: /app/backend/data/market
+      MARKET_DATA_DOWNLOAD_WORKERS: ${MARKET_DATA_DOWNLOAD_WORKERS:-3}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080}
+    command: ["sh", "-c", "alembic upgrade head && python -m app.commands.refresh_local_market_data && python -m app.commands.experiment_history restore && uvicorn app.main:app --host 0.0.0.0 --port $${PORT:-8000}"]
+    volumes:
+      - ./data/market:/app/backend/data/market
     depends_on:
       db:
         condition: service_healthy
@@ -34,7 +39,8 @@ services:
       interval: 10s
       timeout: 4s
       retries: 8
-      start_period: 20s
+      # First run downloads max daily history for the full Nifty 200 universe.
+      start_period: 60m
     restart: unless-stopped
 
   worker:
@@ -43,7 +49,10 @@ services:
       dockerfile: Dockerfile.backend
     command: ["python", "-m", "app.worker"]
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-quantlab-local-only}@db:5432/${POSTGRES_DB:-quantlab}}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-quantlab-local-only}@db:5432/${POSTGRES_DB:-quantlab}
+      MARKET_DATA_DIR: /app/backend/data/market
+    volumes:
+      - ./data/market:/app/backend/data/market
     depends_on:
       backend:
         condition: service_healthy
@@ -55,7 +64,7 @@ services:
       dockerfile: Dockerfile.backend
     command: ["python", "-m", "app.ingestion_worker"]
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-quantlab-local-only}@db:5432/${POSTGRES_DB:-quantlab}}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-quantlab-local-only}@db:5432/${POSTGRES_DB:-quantlab}
     depends_on:
       backend:
         condition: service_healthy

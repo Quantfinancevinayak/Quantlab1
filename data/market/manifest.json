@@ -1,0 +1,1621 @@
+{
+  "available_tickers": 200,
+  "coverage": {
+    "ABB.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6070,
+      "stale_calendar_days": 0
+    },
+    "ABCAPITAL.NS": {
+      "first_date": "2013-07-17",
+      "last_date": "2026-12-10",
+      "rows": 3304,
+      "stale_calendar_days": 0
+    },
+    "ABFRL.NS": {
+      "first_date": "2013-07-17",
+      "last_date": "2026-12-10",
+      "rows": 3304,
+      "stale_calendar_days": 0
+    },
+    "ACC.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "ADANIENSOL.NS": {
+      "first_date": "2015-07-31",
+      "last_date": "2026-12-10",
+      "rows": 2804,
+      "stale_calendar_days": 0
+    },
+    "ADANIENT.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6069,
+      "stale_calendar_days": 0
+    },
+    "ADANIGREEN.NS": {
+      "first_date": "2018-06-18",
+      "last_date": "2026-12-10",
+      "rows": 2094,
+      "stale_calendar_days": 0
+    },
+    "ADANIPORTS.NS": {
+      "first_date": "2007-11-27",
+      "last_date": "2026-12-10",
+      "rows": 4693,
+      "stale_calendar_days": 0
+    },
+    "ADANIPOWER.NS": {
+      "first_date": "2009-08-20",
+      "last_date": "2026-12-10",
+      "rows": 4270,
+      "stale_calendar_days": 0
+    },
+    "ALKEM.NS": {
+      "first_date": "2015-12-23",
+      "last_date": "2026-12-10",
+      "rows": 2707,
+      "stale_calendar_days": 0
+    },
+    "AMBUJACEM.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6068,
+      "stale_calendar_days": 0
+    },
+    "APLAPOLLO.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6069,
+      "stale_calendar_days": 0
+    },
+    "APOLLOHOSP.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "APOLLOTYRE.NS": {
+      "first_date": "2002-01-01",
+      "last_date": "2026-12-10",
+      "rows": 6199,
+      "stale_calendar_days": 0
+    },
+    "ASHOKLEY.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6069,
+      "stale_calendar_days": 0
+    },
+    "ASIANPAINT.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "ASTRAL.NS": {
+      "first_date": "2007-03-20",
+      "last_date": "2026-12-10",
+      "rows": 4866,
+      "stale_calendar_days": 0
+    },
+    "ATGL.NS": {
+      "first_date": "2018-11-05",
+      "last_date": "2026-12-10",
+      "rows": 2000,
+      "stale_calendar_days": 0
+    },
+    "AUBANK.NS": {
+      "first_date": "2017-07-11",
+      "last_date": "2026-12-10",
+      "rows": 2327,
+      "stale_calendar_days": 0
+    },
+    "AUROPHARMA.NS": {
+      "first_date": "1996-01-15",
+      "last_date": "2026-12-10",
+      "rows": 7745,
+      "stale_calendar_days": 0
+    },
+    "AXISBANK.NS": {
+      "first_date": "1998-11-27",
+      "last_date": "2026-12-10",
+      "rows": 7003,
+      "stale_calendar_days": 0
+    },
+    "BAJAJ-AUTO.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6070,
+      "stale_calendar_days": 0
+    },
+    "BAJAJFINSV.NS": {
+      "first_date": "2002-08-12",
+      "last_date": "2026-12-10",
+      "rows": 6036,
+      "stale_calendar_days": 0
+    },
+    "BAJAJHLDNG.NS": {
+      "first_date": "2002-08-12",
+      "last_date": "2026-12-10",
+      "rows": 6036,
+      "stale_calendar_days": 0
+    },
+    "BAJFINANCE.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "BALKRISIND.NS": {
+      "first_date": "2006-01-27",
+      "last_date": "2026-12-10",
+      "rows": 5148,
+      "stale_calendar_days": 0
+    },
+    "BANDHANBNK.NS": {
+      "first_date": "2018-03-27",
+      "last_date": "2026-12-10",
+      "rows": 2150,
+      "stale_calendar_days": 0
+    },
+    "BANKBARODA.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "BANKINDIA.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6066,
+      "stale_calendar_days": 0
+    },
+    "BDL.NS": {
+      "first_date": "2018-03-23",
+      "last_date": "2026-12-10",
+      "rows": 2152,
+      "stale_calendar_days": 0
+    },
+    "BEL.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "BHARATFORG.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7723,
+      "stale_calendar_days": 0
+    },
+    "BHARTIARTL.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "BHARTIHEXA.NS": {
+      "first_date": "2024-04-12",
+      "last_date": "2026-12-10",
+      "rows": 659,
+      "stale_calendar_days": 0
+    },
+    "BHEL.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7722,
+      "stale_calendar_days": 0
+    },
+    "BIOCON.NS": {
+      "first_date": "2004-04-07",
+      "last_date": "2026-12-10",
+      "rows": 5606,
+      "stale_calendar_days": 0
+    },
+    "BOSCHLTD.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6069,
+      "stale_calendar_days": 0
+    },
+    "BPCL.NS": {
+      "first_date": "1996-01-03",
+      "last_date": "2026-12-10",
+      "rows": 7721,
+      "stale_calendar_days": 0
+    },
+    "BRITANNIA.NS": {
+      "first_date": "1996-01-02",
+      "last_date": "2026-12-10",
+      "rows": 7738,
+      "stale_calendar_days": 0
+    },
+    "BSE.NS": {
+      "first_date": "2017-02-03",
+      "last_date": "2026-12-10",
+      "rows": 2433,
+      "stale_calendar_days": 0
+    },
+    "CANBK.NS": {
+      "first_date": "2002-12-23",
+      "last_date": "2026-12-10",
+      "rows": 5942,
+      "stale_calendar_days": 0
+    },
+    "CGPOWER.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6070,
+      "stale_calendar_days": 0
+    },
+    "CHOLAFIN.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "CIPLA.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7723,
+      "stale_calendar_days": 0
+    },
+    "COALINDIA.NS": {
+      "first_date": "2010-11-04",
+      "last_date": "2026-12-10",
+      "rows": 3970,
+      "stale_calendar_days": 0
+    },
+    "COCHINSHIP.NS": {
+      "first_date": "2017-08-11",
+      "last_date": "2026-12-10",
+      "rows": 2304,
+      "stale_calendar_days": 0
+    },
+    "COFORGE.NS": {
+      "first_date": "2004-08-30",
+      "last_date": "2026-12-10",
+      "rows": 5505,
+      "stale_calendar_days": 0
+    },
+    "COLPAL.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6070,
+      "stale_calendar_days": 0
+    },
+    "CONCOR.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "CUMMINSIND.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "DABUR.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "DELHIVERY.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "DIVISLAB.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6070,
+      "stale_calendar_days": 0
+    },
+    "DIXON.NS": {
+      "first_date": "2017-09-18",
+      "last_date": "2026-12-10",
+      "rows": 2280,
+      "stale_calendar_days": 0
+    },
+    "DLF.NS": {
+      "first_date": "2007-07-05",
+      "last_date": "2026-12-10",
+      "rows": 4793,
+      "stale_calendar_days": 0
+    },
+    "DMART.NS": {
+      "first_date": "2017-03-21",
+      "last_date": "2026-12-10",
+      "rows": 2403,
+      "stale_calendar_days": 0
+    },
+    "DRREDDY.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7725,
+      "stale_calendar_days": 0
+    },
+    "EICHERMOT.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7732,
+      "stale_calendar_days": 0
+    },
+    "ESCORTS.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7727,
+      "stale_calendar_days": 0
+    },
+    "ETERNAL.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7727,
+      "stale_calendar_days": 0
+    },
+    "EXIDEIND.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6070,
+      "stale_calendar_days": 0
+    },
+    "FACT.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "FEDERALBNK.NS": {
+      "first_date": "1996-01-02",
+      "last_date": "2026-12-10",
+      "rows": 7727,
+      "stale_calendar_days": 0
+    },
+    "GAIL.NS": {
+      "first_date": "1997-04-02",
+      "last_date": "2026-12-10",
+      "rows": 7435,
+      "stale_calendar_days": 0
+    },
+    "GODREJCP.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6070,
+      "stale_calendar_days": 0
+    },
+    "GODREJPROP.NS": {
+      "first_date": "2010-01-05",
+      "last_date": "2026-12-10",
+      "rows": 4181,
+      "stale_calendar_days": 0
+    },
+    "GRASIM.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "HAL.NS": {
+      "first_date": "2018-04-02",
+      "last_date": "2026-12-10",
+      "rows": 2148,
+      "stale_calendar_days": 0
+    },
+    "HAVELLS.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6068,
+      "stale_calendar_days": 0
+    },
+    "HCLTECH.NS": {
+      "first_date": "2002-08-12",
+      "last_date": "2026-12-10",
+      "rows": 6041,
+      "stale_calendar_days": 0
+    },
+    "HDFCAMC.NS": {
+      "first_date": "2018-08-06",
+      "last_date": "2026-12-10",
+      "rows": 2059,
+      "stale_calendar_days": 0
+    },
+    "HDFCBANK.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7737,
+      "stale_calendar_days": 0
+    },
+    "HDFCLIFE.NS": {
+      "first_date": "2017-11-17",
+      "last_date": "2026-12-10",
+      "rows": 2238,
+      "stale_calendar_days": 0
+    },
+    "HEROMOTOCO.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "HINDALCO.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7734,
+      "stale_calendar_days": 0
+    },
+    "HINDPETRO.NS": {
+      "first_date": "1996-01-02",
+      "last_date": "2026-12-10",
+      "rows": 7733,
+      "stale_calendar_days": 0
+    },
+    "HINDUNILVR.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7737,
+      "stale_calendar_days": 0
+    },
+    "HINDZINC.NS": {
+      "first_date": "2002-08-12",
+      "last_date": "2026-12-10",
+      "rows": 6040,
+      "stale_calendar_days": 0
+    },
+    "HUDCO.NS": {
+      "first_date": "2017-05-19",
+      "last_date": "2026-12-10",
+      "rows": 2363,
+      "stale_calendar_days": 0
+    },
+    "ICICIBANK.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "ICICIGI.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "ICICIPRULI.NS": {
+      "first_date": "2026-07-17",
+      "last_date": "2026-12-10",
+      "rows": 100,
+      "stale_calendar_days": 0
+    },
+    "IDBI.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7746,
+      "stale_calendar_days": 0
+    },
+    "IDEA.NS": {
+      "first_date": "2007-03-09",
+      "last_date": "2026-12-10",
+      "rows": 4873,
+      "stale_calendar_days": 0
+    },
+    "IDFCFIRSTB.NS": {
+      "first_date": "2015-11-06",
+      "last_date": "2026-12-10",
+      "rows": 2738,
+      "stale_calendar_days": 0
+    },
+    "IGL.NS": {
+      "first_date": "2003-12-26",
+      "last_date": "2026-12-10",
+      "rows": 5679,
+      "stale_calendar_days": 0
+    },
+    "INDHOTEL.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6070,
+      "stale_calendar_days": 0
+    },
+    "INDIANB.NS": {
+      "first_date": "2007-03-01",
+      "last_date": "2026-12-10",
+      "rows": 4879,
+      "stale_calendar_days": 0
+    },
+    "INDIGO.NS": {
+      "first_date": "2015-11-10",
+      "last_date": "2026-12-10",
+      "rows": 2736,
+      "stale_calendar_days": 0
+    },
+    "INDUSINDBK.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6068,
+      "stale_calendar_days": 0
+    },
+    "INDUSTOWER.NS": {
+      "first_date": "2012-12-28",
+      "last_date": "2026-12-10",
+      "rows": 3442,
+      "stale_calendar_days": 0
+    },
+    "INFY.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7725,
+      "stale_calendar_days": 0
+    },
+    "IOB.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "IOC.NS": {
+      "first_date": "1996-04-15",
+      "last_date": "2026-12-10",
+      "rows": 7684,
+      "stale_calendar_days": 0
+    },
+    "IRB.NS": {
+      "first_date": "2008-02-25",
+      "last_date": "2026-12-10",
+      "rows": 4631,
+      "stale_calendar_days": 0
+    },
+    "IRCTC.NS": {
+      "first_date": "2019-10-14",
+      "last_date": "2026-12-10",
+      "rows": 1773,
+      "stale_calendar_days": 0
+    },
+    "IREDA.NS": {
+      "first_date": "1999-09-22",
+      "last_date": "2026-12-10",
+      "rows": 6793,
+      "stale_calendar_days": 0
+    },
+    "IRFC.NS": {
+      "first_date": "2021-01-29",
+      "last_date": "2026-12-10",
+      "rows": 1449,
+      "stale_calendar_days": 0
+    },
+    "ITC.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7745,
+      "stale_calendar_days": 0
+    },
+    "JINDALSTEL.NS": {
+      "first_date": "1999-09-22",
+      "last_date": "2026-12-10",
+      "rows": 6793,
+      "stale_calendar_days": 0
+    },
+    "JIOFIN.NS": {
+      "first_date": "2023-08-21",
+      "last_date": "2026-12-10",
+      "rows": 816,
+      "stale_calendar_days": 0
+    },
+    "JSWENERGY.NS": {
+      "first_date": "2010-01-04",
+      "last_date": "2026-12-10",
+      "rows": 4181,
+      "stale_calendar_days": 0
+    },
+    "JSWINFRA.NS": {
+      "first_date": "2023-10-03",
+      "last_date": "2026-12-10",
+      "rows": 787,
+      "stale_calendar_days": 0
+    },
+    "JSWSTEEL.NS": {
+      "first_date": "2003-05-08",
+      "last_date": "2026-12-10",
+      "rows": 5847,
+      "stale_calendar_days": 0
+    },
+    "JUBLFOOD.NS": {
+      "first_date": "2010-02-08",
+      "last_date": "2026-12-10",
+      "rows": 4157,
+      "stale_calendar_days": 0
+    },
+    "KALYANKJIL.NS": {
+      "first_date": "2021-03-26",
+      "last_date": "2026-12-10",
+      "rows": 1410,
+      "stale_calendar_days": 0
+    },
+    "KOTAKBANK.NS": {
+      "first_date": "2001-07-02",
+      "last_date": "2026-12-10",
+      "rows": 6329,
+      "stale_calendar_days": 0
+    },
+    "KPITTECH.NS": {
+      "first_date": "2010-02-08",
+      "last_date": "2026-12-10",
+      "rows": 4157,
+      "stale_calendar_days": 0
+    },
+    "LICHSGFIN.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "LICI.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "LODHA.NS": {
+      "first_date": "2021-04-19",
+      "last_date": "2026-12-10",
+      "rows": 1397,
+      "stale_calendar_days": 0
+    },
+    "LT.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6070,
+      "stale_calendar_days": 0
+    },
+    "LTF.NS": {
+      "first_date": "2011-08-12",
+      "last_date": "2026-12-10",
+      "rows": 3777,
+      "stale_calendar_days": 0
+    },
+    "LTM.NS": {
+      "first_date": "2016-07-21",
+      "last_date": "2026-12-10",
+      "rows": 2566,
+      "stale_calendar_days": 0
+    },
+    "LUPIN.NS": {
+      "first_date": "2001-09-10",
+      "last_date": "2026-12-10",
+      "rows": 6278,
+      "stale_calendar_days": 0
+    },
+    "M&M.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7729,
+      "stale_calendar_days": 0
+    },
+    "M&MFIN.NS": {
+      "first_date": "2006-03-17",
+      "last_date": "2026-12-10",
+      "rows": 5115,
+      "stale_calendar_days": 0
+    },
+    "MAHABANK.NS": {
+      "first_date": "2004-04-12",
+      "last_date": "2026-12-10",
+      "rows": 5603,
+      "stale_calendar_days": 0
+    },
+    "MANKIND.NS": {
+      "first_date": "2023-05-09",
+      "last_date": "2026-12-10",
+      "rows": 888,
+      "stale_calendar_days": 0
+    },
+    "MARICO.NS": {
+      "first_date": "1996-05-01",
+      "last_date": "2026-12-10",
+      "rows": 7677,
+      "stale_calendar_days": 0
+    },
+    "MARUTI.NS": {
+      "first_date": "2003-07-09",
+      "last_date": "2026-12-10",
+      "rows": 5803,
+      "stale_calendar_days": 0
+    },
+    "MAXHEALTH.NS": {
+      "first_date": "2020-08-21",
+      "last_date": "2026-12-10",
+      "rows": 1560,
+      "stale_calendar_days": 0
+    },
+    "MAZDOCK.NS": {
+      "first_date": "2020-10-12",
+      "last_date": "2026-12-10",
+      "rows": 1525,
+      "stale_calendar_days": 0
+    },
+    "MFSL.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7730,
+      "stale_calendar_days": 0
+    },
+    "MOTHERSON.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6068,
+      "stale_calendar_days": 0
+    },
+    "MPHASIS.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "MRF.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6066,
+      "stale_calendar_days": 0
+    },
+    "MRPL.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7734,
+      "stale_calendar_days": 0
+    },
+    "MUTHOOTFIN.NS": {
+      "first_date": "2011-05-06",
+      "last_date": "2026-12-10",
+      "rows": 3847,
+      "stale_calendar_days": 0
+    },
+    "NAUKRI.NS": {
+      "first_date": "2006-11-21",
+      "last_date": "2026-12-10",
+      "rows": 4946,
+      "stale_calendar_days": 0
+    },
+    "NESTLEIND.NS": {
+      "first_date": "2002-08-12",
+      "last_date": "2026-12-10",
+      "rows": 6040,
+      "stale_calendar_days": 0
+    },
+    "NHPC.NS": {
+      "first_date": "2009-09-01",
+      "last_date": "2026-12-10",
+      "rows": 4262,
+      "stale_calendar_days": 0
+    },
+    "NLCINDIA.NS": {
+      "first_date": "2000-08-23",
+      "last_date": "2026-12-10",
+      "rows": 6552,
+      "stale_calendar_days": 0
+    },
+    "NMDC.NS": {
+      "first_date": "2008-03-03",
+      "last_date": "2026-12-10",
+      "rows": 4626,
+      "stale_calendar_days": 0
+    },
+    "NTPC.NS": {
+      "first_date": "2004-11-05",
+      "last_date": "2026-12-10",
+      "rows": 5456,
+      "stale_calendar_days": 0
+    },
+    "NYKAA.NS": {
+      "first_date": "2021-11-10",
+      "last_date": "2026-12-10",
+      "rows": 1257,
+      "stale_calendar_days": 0
+    },
+    "OBEROIRLTY.NS": {
+      "first_date": "2010-10-20",
+      "last_date": "2026-12-10",
+      "rows": 3981,
+      "stale_calendar_days": 0
+    },
+    "OFSS.NS": {
+      "first_date": "2002-06-28",
+      "last_date": "2026-12-10",
+      "rows": 6069,
+      "stale_calendar_days": 0
+    },
+    "OIL.NS": {
+      "first_date": "2009-09-30",
+      "last_date": "2026-12-10",
+      "rows": 4243,
+      "stale_calendar_days": 0
+    },
+    "ONGC.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7736,
+      "stale_calendar_days": 0
+    },
+    "PAGEIND.NS": {
+      "first_date": "2007-03-16",
+      "last_date": "2026-12-10",
+      "rows": 4867,
+      "stale_calendar_days": 0
+    },
+    "PATANJALI.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "PAYTM.NS": {
+      "first_date": "2010-04-06",
+      "last_date": "2026-12-10",
+      "rows": 4120,
+      "stale_calendar_days": 0
+    },
+    "PERSISTENT.NS": {
+      "first_date": "2010-04-06",
+      "last_date": "2026-12-10",
+      "rows": 4120,
+      "stale_calendar_days": 0
+    },
+    "PETRONET.NS": {
+      "first_date": "2004-03-26",
+      "last_date": "2026-12-10",
+      "rows": 5616,
+      "stale_calendar_days": 0
+    },
+    "PFC.NS": {
+      "first_date": "2007-02-23",
+      "last_date": "2026-12-10",
+      "rows": 4883,
+      "stale_calendar_days": 0
+    },
+    "PHOENIXLTD.NS": {
+      "first_date": "2007-04-23",
+      "last_date": "2026-12-10",
+      "rows": 4843,
+      "stale_calendar_days": 0
+    },
+    "PIDILITIND.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "PIIND.NS": {
+      "first_date": "2011-06-15",
+      "last_date": "2026-12-10",
+      "rows": 3818,
+      "stale_calendar_days": 0
+    },
+    "PNB.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6069,
+      "stale_calendar_days": 0
+    },
+    "POLICYBZR.NS": {
+      "first_date": "2021-11-15",
+      "last_date": "2026-12-10",
+      "rows": 1253,
+      "stale_calendar_days": 0
+    },
+    "POLYCAB.NS": {
+      "first_date": "2019-04-16",
+      "last_date": "2026-12-10",
+      "rows": 1891,
+      "stale_calendar_days": 0
+    },
+    "POONAWALLA.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "POWERGRID.NS": {
+      "first_date": "2007-10-05",
+      "last_date": "2026-12-10",
+      "rows": 4729,
+      "stale_calendar_days": 0
+    },
+    "PRESTIGE.NS": {
+      "first_date": "2010-10-27",
+      "last_date": "2026-12-10",
+      "rows": 3976,
+      "stale_calendar_days": 0
+    },
+    "RECLTD.NS": {
+      "first_date": "2008-03-12",
+      "last_date": "2026-12-10",
+      "rows": 4620,
+      "stale_calendar_days": 0
+    },
+    "RELIANCE.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7762,
+      "stale_calendar_days": 0
+    },
+    "RVNL.NS": {
+      "first_date": "2019-04-11",
+      "last_date": "2026-12-10",
+      "rows": 1894,
+      "stale_calendar_days": 0
+    },
+    "SAIL.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7736,
+      "stale_calendar_days": 0
+    },
+    "SBICARD.NS": {
+      "first_date": "2020-03-16",
+      "last_date": "2026-12-10",
+      "rows": 1668,
+      "stale_calendar_days": 0
+    },
+    "SBILIFE.NS": {
+      "first_date": "2017-10-03",
+      "last_date": "2026-12-10",
+      "rows": 2270,
+      "stale_calendar_days": 0
+    },
+    "SBIN.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7762,
+      "stale_calendar_days": 0
+    },
+    "SHREECEM.NS": {
+      "first_date": "2001-07-02",
+      "last_date": "2026-12-10",
+      "rows": 6327,
+      "stale_calendar_days": 0
+    },
+    "SHRIRAMFIN.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6070,
+      "stale_calendar_days": 0
+    },
+    "SIEMENS.NS": {
+      "first_date": "1999-01-04",
+      "last_date": "2026-12-10",
+      "rows": 6979,
+      "stale_calendar_days": 0
+    },
+    "SJVN.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6070,
+      "stale_calendar_days": 0
+    },
+    "SOLARINDS.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6070,
+      "stale_calendar_days": 0
+    },
+    "SONACOMS.NS": {
+      "first_date": "2021-06-24",
+      "last_date": "2026-12-10",
+      "rows": 1351,
+      "stale_calendar_days": 0
+    },
+    "SRF.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "SUNDARMFIN.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "SUNPHARMA.NS": {
+      "first_date": "1996-01-02",
+      "last_date": "2026-12-10",
+      "rows": 7725,
+      "stale_calendar_days": 0
+    },
+    "SUPREMEIND.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "SUZLON.NS": {
+      "first_date": "2005-10-19",
+      "last_date": "2026-12-10",
+      "rows": 5215,
+      "stale_calendar_days": 0
+    },
+    "TATACHEM.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7720,
+      "stale_calendar_days": 0
+    },
+    "TATACOMM.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "TATACONSUM.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7719,
+      "stale_calendar_days": 0
+    },
+    "TATAELXSI.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "TATAPOWER.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7730,
+      "stale_calendar_days": 0
+    },
+    "TATASTEEL.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7765,
+      "stale_calendar_days": 0
+    },
+    "TATATECH.NS": {
+      "first_date": "2023-11-30",
+      "last_date": "2026-12-10",
+      "rows": 748,
+      "stale_calendar_days": 0
+    },
+    "TCS.NS": {
+      "first_date": "2002-08-12",
+      "last_date": "2026-12-10",
+      "rows": 6038,
+      "stale_calendar_days": 0
+    },
+    "TECHM.NS": {
+      "first_date": "2006-08-28",
+      "last_date": "2026-12-10",
+      "rows": 5004,
+      "stale_calendar_days": 0
+    },
+    "TIINDIA.NS": {
+      "first_date": "2017-11-02",
+      "last_date": "2026-12-10",
+      "rows": 2249,
+      "stale_calendar_days": 0
+    },
+    "TITAN.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7765,
+      "stale_calendar_days": 0
+    },
+    "TMPV.NS": {
+      "first_date": "1991-01-02",
+      "last_date": "2026-12-10",
+      "rows": 9039,
+      "stale_calendar_days": 0
+    },
+    "TORNTPHARM.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6069,
+      "stale_calendar_days": 0
+    },
+    "TORNTPOWER.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "TRENT.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "TVSMOTOR.NS": {
+      "first_date": "2000-08-02",
+      "last_date": "2026-12-10",
+      "rows": 6568,
+      "stale_calendar_days": 0
+    },
+    "ULTRACEMCO.NS": {
+      "first_date": "2002-08-12",
+      "last_date": "2026-12-10",
+      "rows": 6037,
+      "stale_calendar_days": 0
+    },
+    "UNIONBANK.NS": {
+      "first_date": "2002-09-24",
+      "last_date": "2026-12-10",
+      "rows": 6008,
+      "stale_calendar_days": 0
+    },
+    "UNITDSPR.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6067,
+      "stale_calendar_days": 0
+    },
+    "UPL.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6068,
+      "stale_calendar_days": 0
+    },
+    "VBL.NS": {
+      "first_date": "2016-11-08",
+      "last_date": "2026-12-10",
+      "rows": 2494,
+      "stale_calendar_days": 0
+    },
+    "VEDL.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7742,
+      "stale_calendar_days": 0
+    },
+    "VOLTAS.NS": {
+      "first_date": "2002-07-01",
+      "last_date": "2026-12-10",
+      "rows": 6070,
+      "stale_calendar_days": 0
+    },
+    "WIPRO.NS": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-12-10",
+      "rows": 7761,
+      "stale_calendar_days": 0
+    },
+    "YESBANK.NS": {
+      "first_date": "2005-07-12",
+      "last_date": "2026-12-10",
+      "rows": 5283,
+      "stale_calendar_days": 0
+    },
+    "ZYDUSLIFE.NS": {
+      "first_date": "2000-04-27",
+      "last_date": "2026-12-10",
+      "rows": 6637,
+      "stale_calendar_days": 0
+    },
+    "^NSEI": {
+      "first_date": "2007-09-17",
+      "last_date": "2026-12-02",
+      "rows": 4712,
+      "stale_calendar_days": 8
+    }
+  },
+  "failed_tickers": {},
+  "incremental_downloads": 200,
+  "indicator_snapshot_rows_rebuilt": 402,
+  "initial_downloads": 0,
+  "last_price_date": "2026-12-10",
+  "rejected_rows": {
+    "ABB.NS": 0,
+    "ABCAPITAL.NS": 0,
+    "ABFRL.NS": 0,
+    "ACC.NS": 0,
+    "ADANIENSOL.NS": 0,
+    "ADANIENT.NS": 0,
+    "ADANIGREEN.NS": 0,
+    "ADANIPORTS.NS": 0,
+    "ADANIPOWER.NS": 0,
+    "ALKEM.NS": 0,
+    "AMBUJACEM.NS": 0,
+    "APLAPOLLO.NS": 0,
+    "APOLLOHOSP.NS": 0,
+    "APOLLOTYRE.NS": 0,
+    "ASHOKLEY.NS": 0,
+    "ASIANPAINT.NS": 0,
+    "ASTRAL.NS": 0,
+    "ATGL.NS": 0,
+    "AUBANK.NS": 0,
+    "AUROPHARMA.NS": 0,
+    "AXISBANK.NS": 0,
+    "BAJAJ-AUTO.NS": 0,
+    "BAJAJFINSV.NS": 0,
+    "BAJAJHLDNG.NS": 0,
+    "BAJFINANCE.NS": 0,
+    "BALKRISIND.NS": 0,
+    "BANDHANBNK.NS": 0,
+    "BANKBARODA.NS": 0,
+    "BANKINDIA.NS": 0,
+    "BDL.NS": 0,
+    "BEL.NS": 0,
+    "BHARATFORG.NS": 0,
+    "BHARTIARTL.NS": 0,
+    "BHARTIHEXA.NS": 0,
+    "BHEL.NS": 0,
+    "BIOCON.NS": 0,
+    "BOSCHLTD.NS": 0,
+    "BPCL.NS": 0,
+    "BRITANNIA.NS": 0,
+    "BSE.NS": 0,
+    "CANBK.NS": 0,
+    "CGPOWER.NS": 0,
+    "CHOLAFIN.NS": 0,
+    "CIPLA.NS": 0,
+    "COALINDIA.NS": 0,
+    "COCHINSHIP.NS": 0,
+    "COFORGE.NS": 0,
+    "COLPAL.NS": 0,
+    "CONCOR.NS": 0,
+    "CUMMINSIND.NS": 0,
+    "DABUR.NS": 0,
+    "DELHIVERY.NS": 0,
+    "DIVISLAB.NS": 0,
+    "DIXON.NS": 0,
+    "DLF.NS": 0,
+    "DMART.NS": 0,
+    "DRREDDY.NS": 0,
+    "EICHERMOT.NS": 0,
+    "ESCORTS.NS": 0,
+    "ETERNAL.NS": 0,
+    "EXIDEIND.NS": 0,
+    "FACT.NS": 0,
+    "FEDERALBNK.NS": 0,
+    "GAIL.NS": 0,
+    "GODREJCP.NS": 0,
+    "GODREJPROP.NS": 0,
+    "GRASIM.NS": 0,
+    "HAL.NS": 0,
+    "HAVELLS.NS": 0,
+    "HCLTECH.NS": 0,
+    "HDFCAMC.NS": 0,
+    "HDFCBANK.NS": 0,
+    "HDFCLIFE.NS": 0,
+    "HEROMOTOCO.NS": 0,
+    "HINDALCO.NS": 0,
+    "HINDPETRO.NS": 0,
+    "HINDUNILVR.NS": 0,
+    "HINDZINC.NS": 0,
+    "HUDCO.NS": 0,
+    "ICICIBANK.NS": 0,
+    "ICICIGI.NS": 0,
+    "ICICIPRULI.NS": 0,
+    "IDBI.NS": 0,
+    "IDEA.NS": 0,
+    "IDFCFIRSTB.NS": 0,
+    "IGL.NS": 0,
+    "INDHOTEL.NS": 0,
+    "INDIANB.NS": 0,
+    "INDIGO.NS": 0,
+    "INDUSINDBK.NS": 0,
+    "INDUSTOWER.NS": 0,
+    "INFY.NS": 0,
+    "IOB.NS": 0,
+    "IOC.NS": 0,
+    "IRB.NS": 0,
+    "IRCTC.NS": 0,
+    "IREDA.NS": 0,
+    "IRFC.NS": 0,
+    "ITC.NS": 0,
+    "JINDALSTEL.NS": 0,
+    "JIOFIN.NS": 0,
+    "JSWENERGY.NS": 0,
+    "JSWINFRA.NS": 0,
+    "JSWSTEEL.NS": 0,
+    "JUBLFOOD.NS": 0,
+    "KALYANKJIL.NS": 0,
+    "KOTAKBANK.NS": 0,
+    "KPITTECH.NS": 0,
+    "LICHSGFIN.NS": 0,
+    "LICI.NS": 0,
+    "LODHA.NS": 0,
+    "LT.NS": 0,
+    "LTF.NS": 0,
+    "LTM.NS": 0,
+    "LUPIN.NS": 0,
+    "M&M.NS": 0,
+    "M&MFIN.NS": 0,
+    "MAHABANK.NS": 0,
+    "MANKIND.NS": 0,
+    "MARICO.NS": 0,
+    "MARUTI.NS": 0,
+    "MAXHEALTH.NS": 0,
+    "MAZDOCK.NS": 0,
+    "MFSL.NS": 0,
+    "MOTHERSON.NS": 0,
+    "MPHASIS.NS": 0,
+    "MRF.NS": 0,
+    "MRPL.NS": 0,
+    "MUTHOOTFIN.NS": 0,
+    "NAUKRI.NS": 0,
+    "NESTLEIND.NS": 0,
+    "NHPC.NS": 0,
+    "NLCINDIA.NS": 0,
+    "NMDC.NS": 0,
+    "NTPC.NS": 0,
+    "NYKAA.NS": 0,
+    "OBEROIRLTY.NS": 0,
+    "OFSS.NS": 0,
+    "OIL.NS": 0,
+    "ONGC.NS": 0,
+    "PAGEIND.NS": 0,
+    "PATANJALI.NS": 0,
+    "PAYTM.NS": 0,
+    "PERSISTENT.NS": 0,
+    "PETRONET.NS": 0,
+    "PFC.NS": 0,
+    "PHOENIXLTD.NS": 0,
+    "PIDILITIND.NS": 0,
+    "PIIND.NS": 0,
+    "PNB.NS": 0,
+    "POLICYBZR.NS": 0,
+    "POLYCAB.NS": 0,
+    "POONAWALLA.NS": 0,
+    "POWERGRID.NS": 0,
+    "PRESTIGE.NS": 0,
+    "RECLTD.NS": 0,
+    "RELIANCE.NS": 0,
+    "RVNL.NS": 0,
+    "SAIL.NS": 0,
+    "SBICARD.NS": 0,
+    "SBILIFE.NS": 0,
+    "SBIN.NS": 0,
+    "SHREECEM.NS": 0,
+    "SHRIRAMFIN.NS": 0,
+    "SIEMENS.NS": 0,
+    "SJVN.NS": 0,
+    "SOLARINDS.NS": 0,
+    "SONACOMS.NS": 0,
+    "SRF.NS": 0,
+    "SUNDARMFIN.NS": 0,
+    "SUNPHARMA.NS": 0,
+    "SUPREMEIND.NS": 0,
+    "SUZLON.NS": 0,
+    "TATACHEM.NS": 0,
+    "TATACOMM.NS": 0,
+    "TATACONSUM.NS": 0,
+    "TATAELXSI.NS": 0,
+    "TATAPOWER.NS": 0,
+    "TATASTEEL.NS": 0,
+    "TATATECH.NS": 0,
+    "TCS.NS": 0,
+    "TECHM.NS": 0,
+    "TIINDIA.NS": 0,
+    "TITAN.NS": 0,
+    "TMPV.NS": 0,
+    "TORNTPHARM.NS": 0,
+    "TORNTPOWER.NS": 0,
+    "TRENT.NS": 0,
+    "TVSMOTOR.NS": 0,
+    "ULTRACEMCO.NS": 0,
+    "UNIONBANK.NS": 0,
+    "UNITDSPR.NS": 0,
+    "UPL.NS": 0,
+    "VBL.NS": 0,
+    "VEDL.NS": 0,
+    "VOLTAS.NS": 0,
+    "WIPRO.NS": 0,
+    "YESBANK.NS": 0,
+    "ZYDUSLIFE.NS": 0,
+    "^NSEI": 6
+  },
+  "requested_tickers": 200,
+  "rows_downloaded": 1212,
+  "rows_synchronized": 396,
+  "update_modes": {
+    "ABB.NS": "incremental_from_2026-12-03",
+    "ABCAPITAL.NS": "incremental_from_2026-12-03",
+    "ABFRL.NS": "incremental_from_2026-12-03",
+    "ACC.NS": "incremental_from_2026-12-03",
+    "ADANIENSOL.NS": "incremental_from_2026-12-03",
+    "ADANIENT.NS": "incremental_from_2026-12-03",
+    "ADANIGREEN.NS": "incremental_from_2026-12-03",
+    "ADANIPORTS.NS": "incremental_from_2026-12-03",
+    "ADANIPOWER.NS": "incremental_from_2026-12-03",
+    "ALKEM.NS": "incremental_from_2026-12-03",
+    "AMBUJACEM.NS": "incremental_from_2026-12-03",
+    "APLAPOLLO.NS": "incremental_from_2026-12-03",
+    "APOLLOHOSP.NS": "incremental_from_2026-12-03",
+    "APOLLOTYRE.NS": "incremental_from_2026-12-03",
+    "ASHOKLEY.NS": "incremental_from_2026-12-03",
+    "ASIANPAINT.NS": "incremental_from_2026-12-03",
+    "ASTRAL.NS": "incremental_from_2026-12-03",
+    "ATGL.NS": "incremental_from_2026-12-03",
+    "AUBANK.NS": "incremental_from_2026-12-03",
+    "AUROPHARMA.NS": "incremental_from_2026-12-03",
+    "AXISBANK.NS": "incremental_from_2026-12-03",
+    "BAJAJ-AUTO.NS": "incremental_from_2026-12-03",
+    "BAJAJFINSV.NS": "incremental_from_2026-12-03",
+    "BAJAJHLDNG.NS": "incremental_from_2026-12-03",
+    "BAJFINANCE.NS": "incremental_from_2026-12-03",
+    "BALKRISIND.NS": "incremental_from_2026-12-03",
+    "BANDHANBNK.NS": "incremental_from_2026-12-03",
+    "BANKBARODA.NS": "incremental_from_2026-12-03",
+    "BANKINDIA.NS": "incremental_from_2026-12-03",
+    "BDL.NS": "incremental_from_2026-12-03",
+    "BEL.NS": "incremental_from_2026-12-03",
+    "BHARATFORG.NS": "incremental_from_2026-12-03",
+    "BHARTIARTL.NS": "incremental_from_2026-12-03",
+    "BHARTIHEXA.NS": "incremental_from_2026-12-03",
+    "BHEL.NS": "incremental_from_2026-12-03",
+    "BIOCON.NS": "incremental_from_2026-12-03",
+    "BOSCHLTD.NS": "incremental_from_2026-12-03",
+    "BPCL.NS": "incremental_from_2026-12-03",
+    "BRITANNIA.NS": "incremental_from_2026-12-03",
+    "BSE.NS": "incremental_from_2026-12-03",
+    "CANBK.NS": "incremental_from_2026-12-03",
+    "CGPOWER.NS": "incremental_from_2026-12-03",
+    "CHOLAFIN.NS": "incremental_from_2026-12-03",
+    "CIPLA.NS": "incremental_from_2026-12-03",
+    "COALINDIA.NS": "incremental_from_2026-12-03",
+    "COCHINSHIP.NS": "incremental_from_2026-12-03",
+    "COFORGE.NS": "incremental_from_2026-12-03",
+    "COLPAL.NS": "incremental_from_2026-12-03",
+    "CONCOR.NS": "incremental_from_2026-12-03",
+    "CUMMINSIND.NS": "incremental_from_2026-12-03",
+    "DABUR.NS": "incremental_from_2026-12-03",
+    "DELHIVERY.NS": "incremental_from_2026-12-03",
+    "DIVISLAB.NS": "incremental_from_2026-12-03",
+    "DIXON.NS": "incremental_from_2026-12-03",
+    "DLF.NS": "incremental_from_2026-12-03",
+    "DMART.NS": "incremental_from_2026-12-03",
+    "DRREDDY.NS": "incremental_from_2026-12-03",
+    "EICHERMOT.NS": "incremental_from_2026-12-03",
+    "ESCORTS.NS": "incremental_from_2026-12-03",
+    "ETERNAL.NS": "incremental_from_2026-12-03",
+    "EXIDEIND.NS": "incremental_from_2026-12-03",
+    "FACT.NS": "incremental_from_2026-12-03",
+    "FEDERALBNK.NS": "incremental_from_2026-12-03",
+    "GAIL.NS": "incremental_from_2026-12-03",
+    "GODREJCP.NS": "incremental_from_2026-12-03",
+    "GODREJPROP.NS": "incremental_from_2026-12-03",
+    "GRASIM.NS": "incremental_from_2026-12-03",
+    "HAL.NS": "incremental_from_2026-12-03",
+    "HAVELLS.NS": "incremental_from_2026-12-03",
+    "HCLTECH.NS": "incremental_from_2026-12-03",
+    "HDFCAMC.NS": "incremental_from_2026-12-03",
+    "HDFCBANK.NS": "incremental_from_2026-12-03",
+    "HDFCLIFE.NS": "incremental_from_2026-12-03",
+    "HEROMOTOCO.NS": "incremental_from_2026-12-03",
+    "HINDALCO.NS": "incremental_from_2026-12-03",
+    "HINDPETRO.NS": "incremental_from_2026-12-03",
+    "HINDUNILVR.NS": "incremental_from_2026-12-03",
+    "HINDZINC.NS": "incremental_from_2026-12-03",
+    "HUDCO.NS": "incremental_from_2026-12-03",
+    "ICICIBANK.NS": "incremental_from_2026-12-03",
+    "ICICIGI.NS": "incremental_from_2026-12-03",
+    "ICICIPRULI.NS": "incremental_from_2026-12-03",
+    "IDBI.NS": "incremental_from_2026-12-03",
+    "IDEA.NS": "incremental_from_2026-12-03",
+    "IDFCFIRSTB.NS": "incremental_from_2026-12-03",
+    "IGL.NS": "incremental_from_2026-12-03",
+    "INDHOTEL.NS": "incremental_from_2026-12-03",
+    "INDIANB.NS": "incremental_from_2026-12-03",
+    "INDIGO.NS": "incremental_from_2026-12-03",
+    "INDUSINDBK.NS": "incremental_from_2026-12-03",
+    "INDUSTOWER.NS": "incremental_from_2026-12-03",
+    "INFY.NS": "incremental_from_2026-12-03",
+    "IOB.NS": "incremental_from_2026-12-03",
+    "IOC.NS": "incremental_from_2026-12-03",
+    "IRB.NS": "incremental_from_2026-12-03",
+    "IRCTC.NS": "incremental_from_2026-12-03",
+    "IREDA.NS": "incremental_from_2026-12-03",
+    "IRFC.NS": "incremental_from_2026-12-03",
+    "ITC.NS": "incremental_from_2026-12-03",
+    "JINDALSTEL.NS": "incremental_from_2026-12-03",
+    "JIOFIN.NS": "incremental_from_2026-12-03",
+    "JSWENERGY.NS": "incremental_from_2026-12-03",
+    "JSWINFRA.NS": "incremental_from_2026-12-03",
+    "JSWSTEEL.NS": "incremental_from_2026-12-03",
+    "JUBLFOOD.NS": "incremental_from_2026-12-03",
+    "KALYANKJIL.NS": "incremental_from_2026-12-03",
+    "KOTAKBANK.NS": "incremental_from_2026-12-03",
+    "KPITTECH.NS": "incremental_from_2026-12-03",
+    "LICHSGFIN.NS": "incremental_from_2026-12-03",
+    "LICI.NS": "incremental_from_2026-12-03",
+    "LODHA.NS": "incremental_from_2026-12-03",
+    "LT.NS": "incremental_from_2026-12-03",
+    "LTF.NS": "incremental_from_2026-12-03",
+    "LTM.NS": "incremental_from_2026-12-03",
+    "LUPIN.NS": "incremental_from_2026-12-03",
+    "M&M.NS": "incremental_from_2026-12-03",
+    "M&MFIN.NS": "incremental_from_2026-12-03",
+    "MAHABANK.NS": "incremental_from_2026-12-03",
+    "MANKIND.NS": "incremental_from_2026-12-03",
+    "MARICO.NS": "incremental_from_2026-12-03",
+    "MARUTI.NS": "incremental_from_2026-12-03",
+    "MAXHEALTH.NS": "incremental_from_2026-12-03",
+    "MAZDOCK.NS": "incremental_from_2026-12-03",
+    "MFSL.NS": "incremental_from_2026-12-03",
+    "MOTHERSON.NS": "incremental_from_2026-12-03",
+    "MPHASIS.NS": "incremental_from_2026-12-03",
+    "MRF.NS": "incremental_from_2026-12-03",
+    "MRPL.NS": "incremental_from_2026-12-03",
+    "MUTHOOTFIN.NS": "incremental_from_2026-12-03",
+    "NAUKRI.NS": "incremental_from_2026-12-03",
+    "NESTLEIND.NS": "incremental_from_2026-12-03",
+    "NHPC.NS": "incremental_from_2026-12-03",
+    "NLCINDIA.NS": "incremental_from_2026-12-03",
+    "NMDC.NS": "incremental_from_2026-12-03",
+    "NTPC.NS": "incremental_from_2026-12-03",
+    "NYKAA.NS": "incremental_from_2026-12-03",
+    "OBEROIRLTY.NS": "incremental_from_2026-12-03",
+    "OFSS.NS": "incremental_from_2026-12-03",
+    "OIL.NS": "incremental_from_2026-12-03",
+    "ONGC.NS": "incremental_from_2026-12-03",
+    "PAGEIND.NS": "incremental_from_2026-12-03",
+    "PATANJALI.NS": "incremental_from_2026-12-03",
+    "PAYTM.NS": "incremental_from_2026-12-03",
+    "PERSISTENT.NS": "incremental_from_2026-12-03",
+    "PETRONET.NS": "incremental_from_2026-12-03",
+    "PFC.NS": "incremental_from_2026-12-03",
+    "PHOENIXLTD.NS": "incremental_from_2026-12-03",
+    "PIDILITIND.NS": "incremental_from_2026-12-03",
+    "PIIND.NS": "incremental_from_2026-12-03",
+    "PNB.NS": "incremental_from_2026-12-03",
+    "POLICYBZR.NS": "incremental_from_2026-12-03",
+    "POLYCAB.NS": "incremental_from_2026-12-03",
+    "POONAWALLA.NS": "incremental_from_2026-12-03",
+    "POWERGRID.NS": "incremental_from_2026-12-03",
+    "PRESTIGE.NS": "incremental_from_2026-12-03",
+    "RECLTD.NS": "incremental_from_2026-12-03",
+    "RELIANCE.NS": "incremental_from_2026-12-03",
+    "RVNL.NS": "incremental_from_2026-12-03",
+    "SAIL.NS": "incremental_from_2026-12-03",
+    "SBICARD.NS": "incremental_from_2026-12-03",
+    "SBILIFE.NS": "incremental_from_2026-12-03",
+    "SBIN.NS": "incremental_from_2026-12-03",
+    "SHREECEM.NS": "incremental_from_2026-12-03",
+    "SHRIRAMFIN.NS": "incremental_from_2026-12-03",
+    "SIEMENS.NS": "incremental_from_2026-12-03",
+    "SJVN.NS": "incremental_from_2026-12-03",
+    "SOLARINDS.NS": "incremental_from_2026-12-03",
+    "SONACOMS.NS": "incremental_from_2026-12-03",
+    "SRF.NS": "incremental_from_2026-12-03",
+    "SUNDARMFIN.NS": "incremental_from_2026-12-03",
+    "SUNPHARMA.NS": "incremental_from_2026-12-03",
+    "SUPREMEIND.NS": "incremental_from_2026-12-03",
+    "SUZLON.NS": "incremental_from_2026-12-03",
+    "TATACHEM.NS": "incremental_from_2026-12-03",
+    "TATACOMM.NS": "incremental_from_2026-12-03",
+    "TATACONSUM.NS": "incremental_from_2026-12-03",
+    "TATAELXSI.NS": "incremental_from_2026-12-03",
+    "TATAPOWER.NS": "incremental_from_2026-12-03",
+    "TATASTEEL.NS": "incremental_from_2026-12-03",
+    "TATATECH.NS": "incremental_from_2026-12-03",
+    "TCS.NS": "incremental_from_2026-12-03",
+    "TECHM.NS": "incremental_from_2026-12-03",
+    "TIINDIA.NS": "incremental_from_2026-12-03",
+    "TITAN.NS": "incremental_from_2026-12-03",
+    "TMPV.NS": "incremental_from_2026-12-03",
+    "TORNTPHARM.NS": "incremental_from_2026-12-03",
+    "TORNTPOWER.NS": "incremental_from_2026-12-03",
+    "TRENT.NS": "incremental_from_2026-12-03",
+    "TVSMOTOR.NS": "incremental_from_2026-12-03",
+    "ULTRACEMCO.NS": "incremental_from_2026-12-03",
+    "UNIONBANK.NS": "incremental_from_2026-12-03",
+    "UNITDSPR.NS": "incremental_from_2026-12-03",
+    "UPL.NS": "incremental_from_2026-12-03",
+    "VBL.NS": "incremental_from_2026-12-03",
+    "VEDL.NS": "incremental_from_2026-12-03",
+    "VOLTAS.NS": "incremental_from_2026-12-03",
+    "WIPRO.NS": "incremental_from_2026-12-03",
+    "YESBANK.NS": "incremental_from_2026-12-03",
+    "ZYDUSLIFE.NS": "incremental_from_2026-12-03",
+    "^NSEI": "incremental_from_2026-11-25"
+  },
+  "updated_at": "2026-12-10T15:57:39.161724+00:00",
+  "warnings": [
+    "^NSEI latest price is 8 calendar days old"
+  ]
+}

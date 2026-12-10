@@ -1,16 +1,18 @@
 # Quantlab1
 
-Quantlab is a React and FastAPI research dashboard. PostgreSQL stores securities, historical prices, strategies, backtest jobs, and results. `POST /api/v1/backtests/run` queues work and returns a run ID; a separate worker fetches only the selected securities and required date window from PostgreSQL, calculates indicators and runs the simulation. The dashboard polls job status and loads bounded metrics, sampled chart data, paginated trades, and date-specific positions through separate endpoints.
+Quantlab is a React and FastAPI research dashboard. The repository includes a shared snapshot of per-ticker daily prices in `data/market/` and a compressed snapshot of strategy, backtest, trade, portfolio, and validation history in `backend/data/seed/experiment_history.json.gz`. Docker mirrors prices into PostgreSQL for indexed backtest, preflight, and validation queries, then restores the experiment snapshot into a new local database. `POST /api/v1/backtests/run` queues work and returns a run ID; the worker reads stored prices only and never contacts Yahoo.
 
 ## Run locally
 
-From the repository root:
+After cloning, from the repository root:
 
 ```bash
 docker compose up --build
 ```
 
-Compose starts PostgreSQL (`db`), the API, the backtest worker, and the frontend. Alembic migrations run before the API starts. Open `http://localhost:8081` and `http://localhost:8001/docs`. Change `API_PORT` or `FRONTEND_PORT` in `.env` if either host port is occupied; the frontend proxies API requests through its own container.
+No `.env` setup, manual database migration, ticker import, or market-data upload is needed for the local setup. Compose uses its built-in local Postgres defaults and the committed `backend/data/ticker.txt` list. It starts PostgreSQL (`db`), the API, the backtest worker, and the frontend; migrations, local history sync, and experiment-history restore run automatically before the API becomes healthy. Open `http://localhost:8081` and `http://localhost:8001/docs`. Change `API_PORT` or `FRONTEND_PORT` in `.env` only if either host port is occupied; the frontend proxies API requests through its own container.
+
+Each backend container start runs a price refresh before the API becomes healthy, so the backtest worker waits until the refresh is complete. The refresh reads only symbols from `backend/data/ticker.txt` (the Nifty 200 list plus `^NSEI`). A symbol with no local JSON file gets `yfinance.download(ticker, period="max", interval="1d")`; later starts fetch from its latest saved date, with a seven-calendar-day overlap to pick up recent corrections. It merges by date, validates OHLCV rows, and atomically replaces a JSON file only when prices changed. Changed or missing rows are synchronized into the local PostgreSQL database, and indicator snapshots use a bounded recent-history rebuild for updates. The committed JSON files provide the initial shared history; new downloads and backtests are local to each clone. The compressed experiment snapshot is restored only when a database has no backtest runs, preserving any existing local history. New backtest activity is stored in PostgreSQL and survives container rebuilds on that machine. A Yahoo failure keeps previous JSON history; failed symbols, rejected rows, incremental versus initial downloads, and coverage warnings appear in `data/market/manifest.json` and the `data_imports` record. The first start needs internet and can take tens of minutes for full history and indicator setup; later starts only fetch recent bars. Adjust concurrent downloads with `MARKET_DATA_DOWNLOAD_WORKERS` (1–8).
 
 To run the API and frontend outside Compose, set `DATABASE_URL`, apply migrations from `backend/` with `alembic upgrade head`, then start `uvicorn app.main:app --reload`. Start a worker from `backend/` with `python -m app.worker` and the same database URL. In Compose, use host `db`, not `localhost`, for local PostgreSQL connections.
 
@@ -24,15 +26,15 @@ The database schema is defined by the Alembic migrations in `backend/alembic/ver
 
 ## Load data
 
-Market data is loaded by an operator into the shared PostgreSQL database. Put Yahoo tickers in `backend/data/ticker.txt`, one per line (commas and `#` comments are also accepted). Include `^NSEI` there if the backtests should have the NIFTY 50 benchmark. After confirming the list and database connection, run:
+For manual data refresh without Docker, put Yahoo tickers in `backend/data/ticker.txt`, one per line (commas and `#` comments are also accepted), then run:
 
 ```bash
 cd backend
 alembic upgrade head
-python -m app.commands.load_market_data
+python -m app.commands.refresh_local_market_data
 ```
 
-The importer calls `yfinance.download(ticker, period="max", interval="1d")` once per ticker, keeps available daily open/high/low/close/volume rows, and skips symbols whose downloads fail or return no usable rows. Adjusted close and corporate actions are not imported. Downloads are staged first; only after at least one ticker has usable rows does one transaction replace cloud historical prices, old actions, and derived indicator snapshots. If the ticker file is empty, all downloads fail, or the transaction fails, existing market data remains intact. Failed tickers and the final stored date range are recorded in `data_imports`. Use `--ticker-file` to point at another list and `--workers` to adjust concurrency. Ordinary users have no download or import controls, and backtests and research jobs read the shared stored database only.
+The legacy `load_market_data` command still exists for an explicit full database replacement. The local refresh command does not delete historical prices or corporate actions. It writes exact, deduplicated OHLCV history as decimal-safe JSON and keeps the last saved copy when Yahoo is unavailable. Price checks reject missing/nonpositive OHLC values, impossible high/low relationships, negative volume, and duplicate dates. Normal weekends and exchange holidays are not treated as missing-data errors. `manifest.json` summarizes failed tickers, rejected rows, and the last available price date.
 
 For Prisma Postgres, use its direct connection while loading the one-time dataset and running migrations, then deploy the app and workers with the pooled connection. Prisma provides separate pooled runtime and direct migration/admin URLs; the direct URL should not be used for normal app traffic. See [Prisma's connection guide](https://www.prisma.io/docs/postgres/database/connecting-to-your-database) for generating both URLs and [its database migration guide](https://www.prisma.io/docs/postgres/import-from-existing-database) for moving an existing PostgreSQL dataset.
 

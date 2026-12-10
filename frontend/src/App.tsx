@@ -7,13 +7,14 @@ const API = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 type Page = 'Overview' | 'Strategy Builder' | 'Backtest Results' | 'Walk-Forward' | 'Validation Lab' | 'Compare'
 type AnyRecord = Record<string, any>
 type ChartPoint = { date: string; value: number; benchmarkValue?: number | null; drawdown?: number | null }
-type RuleDraft = { indicator: string; operator: string; threshold: number; parameters: string }
+type RuleDraft = { indicator: string; operator: string; threshold: string; parameters: string }
 
 const RULE_OPERATORS = [
   ['crosses_above', 'Crosses above'], ['>', 'Is greater than'], ['>=', 'Is at least'],
   ['crosses_below', 'Crosses below'], ['<', 'Is less than'], ['<=', 'Is at most'],
 ]
-const starterRule = (indicator: string, operator: string, threshold: number): RuleDraft => ({ indicator, operator, threshold, parameters: '{"period":14}' })
+const starterRule = (indicator: string, operator: string, threshold: number): RuleDraft => ({ indicator, operator, threshold: String(threshold), parameters: '{"period":14}' })
+const isRelativeStrength = (indicator: string) => indicator === 'RS_20' || indicator === 'RS_55'
 
 async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`${API}${path}`, {
@@ -67,7 +68,7 @@ function RuleGroupEditor({ title, subtitle, tone, rules, logic, definitions, onR
     <div className="rule-conditions">{rules.map((rule, index) => <div className="rule-condition-card" key={`${tone}-${index}`}>
       <div className="condition-title"><span>CONDITION {index + 1}</span>{rules.length > 1 && <button type="button" className="icon-button remove-condition" aria-label={`Remove condition ${index + 1}`} onClick={() => onRulesChange(rules.filter((_, i) => i !== index))}><Trash2 size={14} /></button>}</div>
       <label className="field-label">INDICATOR<select className="text-input" value={rule.indicator} onChange={(event) => setIndicator(index, event.target.value)}>{definitions.length === 0 && <option value="" disabled>Indicators unavailable</option>}{definitions.map((item) => <option value={item.name} key={item.name}>{item.name}</option>)}</select></label>
-      <div className="rule-condition-row"><label className="field-label">SIGNAL<select className="text-input" value={rule.operator} onChange={(event) => updateRule(index, { operator: event.target.value })}>{RULE_OPERATORS.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label><label className="field-label">VALUE<input className="text-input" type="number" step="any" value={rule.threshold} onChange={(event) => updateRule(index, { threshold: Number(event.target.value) })} /></label></div>
+      <div className="rule-condition-row"><label className="field-label">SIGNAL<select className="text-input" value={rule.operator} onChange={(event) => updateRule(index, { operator: event.target.value })}>{RULE_OPERATORS.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label><label className="field-label">{isRelativeStrength(rule.indicator) ? 'VALUE (%)' : 'VALUE'}<input className="text-input" type="text" inputMode="decimal" value={rule.threshold} onChange={(event) => updateRule(index, { threshold: event.target.value })} placeholder={isRelativeStrength(rule.indicator) ? 'e.g. 5 or -2' : 'Enter a number'} /></label></div>
       <div className="parameter-editor"><div className="parameter-heading">INDICATOR SETTINGS</div><ParameterEditor value={rule.parameters} onChange={(parameters) => updateRule(index, { parameters })} /></div>
       {index < rules.length - 1 && <div className="logic-connector">{logic}</div>}
     </div>)}</div>
@@ -203,12 +204,21 @@ export default function App() {
   }, [activeRun, activeRunStatus, tradePage, tradeSide, tradeSymbol])
 
   const latestMetric = activeRun ? metrics : null
-  const chartData: ChartPoint[] = equity.map((row) => ({
-    date: row.date.slice(0, 10),
-    value: row.portfolio_value,
-    benchmarkValue: row.benchmark_value,
-    drawdown: row.drawdown,
-  }))
+  let previousBenchmarkValue: number | null = null
+  const chartData: ChartPoint[] = equity.map((row) => {
+    let benchmarkValue = row.benchmark_value as number | null
+    if (benchmarkValue != null && previousBenchmarkValue != null) {
+      const move = benchmarkValue / previousBenchmarkValue
+      if (move < 0.7 || move > 1.3) benchmarkValue = null
+    }
+    if (benchmarkValue != null) previousBenchmarkValue = benchmarkValue
+    return {
+      date: row.date.slice(0, 10),
+      value: row.portfolio_value,
+      benchmarkValue,
+      drawdown: row.drawdown,
+    }
+  })
   const rangeStart = chartData.length ? new Date(chartData[chartData.length - 1].date) : new Date()
   if (chartRange === '1Y') rangeStart.setFullYear(rangeStart.getFullYear() - 1)
   if (chartRange === '3Y') rangeStart.setFullYear(rangeStart.getFullYear() - 3)
@@ -273,6 +283,10 @@ export default function App() {
   const saveAndRun = async () => {
     setBusy(true); setNotice('')
     try {
+      const ruleDrafts = [...entryRules, ...exitRules]
+      if (ruleDrafts.some((rule) => !rule.threshold.trim() || !Number.isFinite(Number(rule.threshold)))) {
+        throw new Error('Enter a valid numeric value for every entry and exit rule.')
+      }
       const dataStatus = await api<AnyRecord>('/api/v1/data/status')
       if (!dataStatus.price_row_count) {
         throw new Error('The shared market-data database has no stored prices yet. Ask the workspace operator to load the research dataset.')
@@ -288,11 +302,11 @@ export default function App() {
         universe,
         entry: { logic: entryLogic, conditions: entryRules.map((rule) => ({
           left: { type: 'indicator', name: rule.indicator, parameters: JSON.parse(rule.parameters) },
-          operator: rule.operator, right: { type: 'constant', value: Number(rule.threshold) },
+          operator: rule.operator, right: { type: 'constant', value: Number(rule.threshold) / (isRelativeStrength(rule.indicator) ? 100 : 1) },
         })) },
         exit: { logic: exitLogic, conditions: exitRules.map((rule) => ({
           left: { type: 'indicator', name: rule.indicator, parameters: JSON.parse(rule.parameters) },
-          operator: rule.operator, right: { type: 'constant', value: Number(rule.threshold) },
+          operator: rule.operator, right: { type: 'constant', value: Number(rule.threshold) / (isRelativeStrength(rule.indicator) ? 100 : 1) },
         })) },
       }) })
       setStrategies((items) => [saved, ...items])
@@ -407,7 +421,7 @@ export default function App() {
           <div className="field-grid"><label className="field-label">UNIVERSE<select className="text-input" value={universeMode} onChange={(e) => setUniverseMode(e.target.value as 'seed' | 'custom')}><option value="seed">Nifty 500 supplied seed</option><option value="custom">Choose specific tickers</option></select><small>Current seed includes 498 stocks and has incomplete stored coverage.</small></label><label className="field-label">REBALANCE<select className="text-input" value={runForm.rebalance_frequency} onChange={(e) => setRunForm({ ...runForm, rebalance_frequency: e.target.value })}><option value="quarterly">Quarterly</option><option value="semiannual">Semiannual</option></select></label><label className="field-label">START DATE<input className="text-input" type="date" value={runForm.start_date} onChange={(e) => setRunForm({ ...runForm, start_date: e.target.value })} /></label><label className="field-label">END DATE<input className="text-input" type="date" value={runForm.end_date} onChange={(e) => setRunForm({ ...runForm, end_date: e.target.value })} /></label><label className="field-label">STARTING CAPITAL (₹)<input className="text-input" type="number" min="1" value={runForm.initial_capital} onChange={(e) => setRunForm({ ...runForm, initial_capital: Number(e.target.value) })} /></label><label className="field-label">BENCHMARK SYMBOL<input className="text-input" value={runForm.benchmark_symbol} onChange={(e) => setRunForm({ ...runForm, benchmark_symbol: e.target.value })} /></label></div>
           {universeMode === 'custom' && <label className="field-label ticker-input-field">TICKERS<input className="text-input" value={customSymbols} onChange={(e) => setCustomSymbols(e.target.value)} placeholder="e.g. RELIANCE.NS, TCS.NS, INFY.NS" /><small>Comma-separated Yahoo Finance symbols. Only stored price data is used; missing tickers are listed for the operator.</small></label>}
           <div className="builder-footer"><span><ShieldCheck size={15} /> {Number(dataStatus?.security_count ?? 0).toLocaleString()} securities · {Number(dataStatus?.price_row_count ?? 0).toLocaleString()} stored bars</span><button className="button primary" onClick={() => void saveAndRun()} disabled={busy || !dataStatus?.price_row_count}>{busy ? <LoaderCircle className="spin" size={16} /> : <Activity size={16} />} Run backtest</button></div>
-        </section><aside className="builder-aside"><section className="panel readiness-panel"><PanelHeading title="Data readiness" subtitle="Check coverage before running" /><button className="button secondary readiness-button" onClick={() => void checkCoverage()} disabled={preflightBusy}>{preflightBusy ? <LoaderCircle className="spin" size={15} /> : <Database size={15} />} Check coverage & runtime</button>{preflight && <><div className="readiness-stats"><div><strong>{preflight.coverage_percent}%</strong><span>stocks with prices</span></div><div><strong>{preflight.symbols_with_prices}/{preflight.requested_symbols}</strong><span>available tickers</span></div><div><strong>{formatDuration(preflight.runtime_estimate_seconds)}</strong><span>estimated runtime</span></div></div><p className="readiness-date">{preflight.price_rows.toLocaleString()} daily bars · {preflight.first_available_date ?? 'No start'} to {preflight.last_available_date ?? 'No end'}</p>{preflight.warnings.map((warning: string) => <div className="quality-warning" key={warning}><ShieldCheck size={14} />{warning}</div>)}{preflight.missing_symbols?.length > 0 && <details className="missing-symbols"><summary>See missing tickers ({preflight.missing_symbols.length}{preflight.missing_symbols_truncated ? '+' : ''})</summary><span>{preflight.missing_symbols.join(', ')}</span></details>}</>}</section><section className="panel"><PanelHeading title="Signal preview" subtitle="Your current rule logic" /><div className="signal-preview"><div><span>BUY WHEN · {entryLogic}</span><strong>{entryRules.map((rule) => `${rule.indicator} ${rule.operator.replace(/_/g, ' ')} ${rule.threshold}`).join(` ${entryLogic} `)}</strong></div><div><span>SELL WHEN · {exitLogic}</span><strong>{exitRules.map((rule) => `${rule.indicator} ${rule.operator.replace(/_/g, ' ')} ${rule.threshold}`).join(` ${exitLogic} `)}</strong></div></div><div className="indicator-row"><span className="indicator-dot" /><div><strong>Daily bars · {runForm.rebalance_frequency}</strong><span>Signals are evaluated at each scheduled rebalance.</span></div></div>{strategyQualityWarnings.map((warning) => <div className="quality-warning" key={warning}><ShieldCheck size={14} />{warning}</div>)}</section><div className="method-card"><ShieldCheck size={18} /><strong>Research assumptions</strong><p>Orders execute on the next available session. Results and settings are saved with your run.</p></div></aside></div>}
+        </section><aside className="builder-aside"><section className="panel readiness-panel"><PanelHeading title="Data readiness" subtitle="Check coverage before running" /><button className="button secondary readiness-button" onClick={() => void checkCoverage()} disabled={preflightBusy}>{preflightBusy ? <LoaderCircle className="spin" size={15} /> : <Database size={15} />} Check coverage & runtime</button>{preflight && <><div className="readiness-stats"><div><strong>{preflight.coverage_percent}%</strong><span>stocks with prices</span></div><div><strong>{preflight.symbols_with_prices}/{preflight.requested_symbols}</strong><span>available tickers</span></div><div><strong>{formatDuration(preflight.runtime_estimate_seconds)}</strong><span>estimated runtime</span></div></div><p className="readiness-date">{preflight.price_rows.toLocaleString()} daily bars · {preflight.first_available_date ?? 'No start'} to {preflight.last_available_date ?? 'No end'}</p>{preflight.warnings.map((warning: string) => <div className="quality-warning" key={warning}><ShieldCheck size={14} />{warning}</div>)}{preflight.missing_symbols?.length > 0 && <details className="missing-symbols"><summary>See missing tickers ({preflight.missing_symbols.length}{preflight.missing_symbols_truncated ? '+' : ''})</summary><span>{preflight.missing_symbols.join(', ')}</span></details>}</>}</section><section className="panel"><PanelHeading title="Signal preview" subtitle="Your current rule logic" /><div className="signal-preview"><div><span>BUY WHEN · {entryLogic}</span><strong>{entryRules.map((rule) => `${rule.indicator} ${rule.operator.replace(/_/g, ' ')} ${rule.threshold}${isRelativeStrength(rule.indicator) ? '%' : ''}`).join(` ${entryLogic} `)}</strong></div><div><span>SELL WHEN · {exitLogic}</span><strong>{exitRules.map((rule) => `${rule.indicator} ${rule.operator.replace(/_/g, ' ')} ${rule.threshold}${isRelativeStrength(rule.indicator) ? '%' : ''}`).join(` ${exitLogic} `)}</strong></div></div><div className="indicator-row"><span className="indicator-dot" /><div><strong>Daily bars · {runForm.rebalance_frequency}</strong><span>Signals are evaluated at each scheduled rebalance.</span></div></div>{strategyQualityWarnings.map((warning) => <div className="quality-warning" key={warning}><ShieldCheck size={14} />{warning}</div>)}</section><div className="method-card"><ShieldCheck size={18} /><strong>Research assumptions</strong><p>Orders execute on the next available session. Results and settings are saved with your run.</p></div></aside></div>}
         {page === 'Backtest Results' && <ResultsPage runs={runs} activeRun={activeRun} status={activeRunStatus} detail={activeRunDetail} rebalanceSelections={rebalanceSelections} onSelect={(id) => void loadRun(id)} onCancel={() => void cancelActiveRun()} cancelBusy={cancelBusy} chartData={chartData} chartMode={chartMode} onChartMode={setChartMode} metrics={latestMetric} equity={equity} trades={tradeItems} tradeTotal={tradeTotal} tradePage={tradePage} setTradePage={setTradePage} tradeSide={tradeSide} setTradeSide={setTradeSide} tradeSymbol={tradeSymbol} setTradeSymbol={(value) => { setTradeSymbol(value); setTradePage(1) }} />}
         {page === 'Walk-Forward' && <div className="research-layout"><section className="panel form-panel"><PanelHeading title="Walk-forward replay" subtitle="Select among candidate strategies using earlier data, then test the winner on later dates." />
           <label className="field-label">CANDIDATE BACKTEST IDS<input className="text-input" placeholder="Select at least two completed runs below" value={wfForm.ids} onChange={(e) => setWfForm({ ...wfForm, ids: e.target.value })} /><small>Use at least two completed runs with matching portfolio and transaction-cost settings. Change strategy rules between candidates.</small></label>
