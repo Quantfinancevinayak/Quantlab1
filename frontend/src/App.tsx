@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Activity, ArrowUpRight, BarChart3, BookOpen, Boxes, ChevronDown, CircleHelp, Clock3, Database, FileChartColumn, FlaskConical, LayoutDashboard, LineChart, LoaderCircle, Plus, RefreshCw, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, WalletCards, X, Command, ChevronRight } from 'lucide-react'
 
 const EquityChart = lazy(() => import('./EquityChart'))
+const MonteCarloChart = lazy(() => import('./MonteCarloChart'))
 
 const API = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 type Page = 'Overview' | 'Strategy Builder' | 'Backtest Results' | 'Walk-Forward' | 'Validation Lab' | 'Compare'
@@ -123,6 +124,9 @@ export default function App() {
   const [searchActiveIndex, setSearchActiveIndex] = useState(0)
   const [chartRange, setChartRange] = useState<'1Y' | '3Y' | 'ALL'>('ALL')
   const [cancelBusy, setCancelBusy] = useState(false)
+  const [monteCarloResult, setMonteCarloResult] = useState<AnyRecord | null>(null)
+  const [monteCarloBusy, setMonteCarloBusy] = useState(false)
+  const [monteCarloSettings, setMonteCarloSettings] = useState({ simulations: 5000, horizon_days: 1260, block_length: 20 })
 
   const refresh = async () => {
     const [strategyData, runData, validationData] = await Promise.allSettled([
@@ -185,7 +189,7 @@ export default function App() {
         if (!cancelled) setNotice((error as Error).message)
       }
     }
-    setEquity([]); setMetrics(null); setActiveRunStatus('queued'); setActiveRunDetail(null)
+    setEquity([]); setMetrics(null); setMonteCarloResult(null); setActiveRunStatus('queued'); setActiveRunDetail(null)
     setRebalanceSelections({}); setTradeItems([]); setTradeTotal(0); setTradePage(1)
     void poll()
     return () => { cancelled = true }
@@ -318,6 +322,17 @@ export default function App() {
     finally { setBusy(false) }
   }
   const loadRun = async (runId: number) => { setActiveRun(runId); setPage('Backtest Results') }
+  const runMonteCarlo = async () => {
+    if (activeRun === null) return
+    setMonteCarloBusy(true); setNotice('')
+    try {
+      const result = await api<AnyRecord>(`/api/v1/backtests/${activeRun}/monte-carlo`, {
+        method: 'POST', body: JSON.stringify(monteCarloSettings),
+      })
+      setMonteCarloResult(result)
+    } catch (error) { setNotice((error as Error).message) }
+    finally { setMonteCarloBusy(false) }
+  }
   const runWalkForward = async () => {
     setBusy(true); setNotice('')
     try {
@@ -422,7 +437,7 @@ export default function App() {
           {universeMode === 'custom' && <label className="field-label ticker-input-field">TICKERS<input className="text-input" value={customSymbols} onChange={(e) => setCustomSymbols(e.target.value)} placeholder="e.g. RELIANCE.NS, TCS.NS, INFY.NS" /><small>Comma-separated Yahoo Finance symbols. Only stored price data is used; missing tickers are listed for the operator.</small></label>}
           <div className="builder-footer"><span><ShieldCheck size={15} /> {Number(dataStatus?.security_count ?? 0).toLocaleString()} securities · {Number(dataStatus?.price_row_count ?? 0).toLocaleString()} stored bars</span><button className="button primary" onClick={() => void saveAndRun()} disabled={busy || !dataStatus?.price_row_count}>{busy ? <LoaderCircle className="spin" size={16} /> : <Activity size={16} />} Run backtest</button></div>
         </section><aside className="builder-aside"><section className="panel readiness-panel"><PanelHeading title="Data readiness" subtitle="Check coverage before running" /><button className="button secondary readiness-button" onClick={() => void checkCoverage()} disabled={preflightBusy}>{preflightBusy ? <LoaderCircle className="spin" size={15} /> : <Database size={15} />} Check coverage & runtime</button>{preflight && <><div className="readiness-stats"><div><strong>{preflight.coverage_percent}%</strong><span>stocks with prices</span></div><div><strong>{preflight.symbols_with_prices}/{preflight.requested_symbols}</strong><span>available tickers</span></div><div><strong>{formatDuration(preflight.runtime_estimate_seconds)}</strong><span>estimated runtime</span></div></div><p className="readiness-date">{preflight.price_rows.toLocaleString()} daily bars · {preflight.first_available_date ?? 'No start'} to {preflight.last_available_date ?? 'No end'}</p>{preflight.warnings.map((warning: string) => <div className="quality-warning" key={warning}><ShieldCheck size={14} />{warning}</div>)}{preflight.missing_symbols?.length > 0 && <details className="missing-symbols"><summary>See missing tickers ({preflight.missing_symbols.length}{preflight.missing_symbols_truncated ? '+' : ''})</summary><span>{preflight.missing_symbols.join(', ')}</span></details>}</>}</section><section className="panel"><PanelHeading title="Signal preview" subtitle="Your current rule logic" /><div className="signal-preview"><div><span>BUY WHEN · {entryLogic}</span><strong>{entryRules.map((rule) => `${rule.indicator} ${rule.operator.replace(/_/g, ' ')} ${rule.threshold}${isRelativeStrength(rule.indicator) ? '%' : ''}`).join(` ${entryLogic} `)}</strong></div><div><span>SELL WHEN · {exitLogic}</span><strong>{exitRules.map((rule) => `${rule.indicator} ${rule.operator.replace(/_/g, ' ')} ${rule.threshold}${isRelativeStrength(rule.indicator) ? '%' : ''}`).join(` ${exitLogic} `)}</strong></div></div><div className="indicator-row"><span className="indicator-dot" /><div><strong>Daily bars · {runForm.rebalance_frequency}</strong><span>Signals are evaluated at each scheduled rebalance.</span></div></div>{strategyQualityWarnings.map((warning) => <div className="quality-warning" key={warning}><ShieldCheck size={14} />{warning}</div>)}</section><div className="method-card"><ShieldCheck size={18} /><strong>Research assumptions</strong><p>Orders execute on the next available session. Results and settings are saved with your run.</p></div></aside></div>}
-        {page === 'Backtest Results' && <ResultsPage runs={runs} activeRun={activeRun} status={activeRunStatus} detail={activeRunDetail} rebalanceSelections={rebalanceSelections} onSelect={(id) => void loadRun(id)} onCancel={() => void cancelActiveRun()} cancelBusy={cancelBusy} chartData={chartData} chartMode={chartMode} onChartMode={setChartMode} metrics={latestMetric} equity={equity} trades={tradeItems} tradeTotal={tradeTotal} tradePage={tradePage} setTradePage={setTradePage} tradeSide={tradeSide} setTradeSide={setTradeSide} tradeSymbol={tradeSymbol} setTradeSymbol={(value) => { setTradeSymbol(value); setTradePage(1) }} />}
+        {page === 'Backtest Results' && <ResultsPage runs={runs} activeRun={activeRun} status={activeRunStatus} detail={activeRunDetail} rebalanceSelections={rebalanceSelections} onSelect={(id) => void loadRun(id)} onCancel={() => void cancelActiveRun()} cancelBusy={cancelBusy} chartData={chartData} chartMode={chartMode} onChartMode={setChartMode} metrics={latestMetric} equity={equity} trades={tradeItems} tradeTotal={tradeTotal} tradePage={tradePage} setTradePage={setTradePage} tradeSide={tradeSide} setTradeSide={setTradeSide} tradeSymbol={tradeSymbol} setTradeSymbol={(value) => { setTradeSymbol(value); setTradePage(1) }} monteCarlo={monteCarloResult} monteCarloBusy={monteCarloBusy} monteCarloSettings={monteCarloSettings} setMonteCarloSettings={setMonteCarloSettings} onRunMonteCarlo={() => void runMonteCarlo()} />}
         {page === 'Walk-Forward' && <div className="research-layout"><section className="panel form-panel"><PanelHeading title="Walk-forward replay" subtitle="Select among candidate strategies using earlier data, then test the winner on later dates." />
           <label className="field-label">CANDIDATE BACKTEST IDS<input className="text-input" placeholder="Select at least two completed runs below" value={wfForm.ids} onChange={(e) => setWfForm({ ...wfForm, ids: e.target.value })} /><small>Use at least two completed runs with matching portfolio and transaction-cost settings. Change strategy rules between candidates.</small></label>
           <div className="candidate-picker">{runs.filter((run) => run.status === 'completed').map((run) => { const chosen = wfForm.ids.split(',').map((value) => value.trim()).filter(Boolean).map(Number).includes(run.id); return <button type="button" key={run.id} className={`candidate-chip ${chosen ? 'selected' : ''}`} aria-pressed={chosen} onClick={() => toggleWalkForwardRun(run.id)}><span>#{run.id}</span>{run.start_date} → {run.end_date}</button> })}{runs.every((run) => run.status !== 'completed') && <span className="candidate-empty">Complete at least two backtests before running walk-forward.</span>}</div>
@@ -462,13 +477,17 @@ function formatDuration(seconds: number) {
 function ChartView({ data, mode }: { data: ChartPoint[]; mode: 'equity' | 'drawdown' }) {
   return <Suspense fallback={<div className="chart-area" />}><EquityChart data={data} mode={mode} /></Suspense>
 }
-function ResultsPage({ runs, activeRun, status, detail, rebalanceSelections, onSelect, onCancel, cancelBusy, chartData, chartMode, onChartMode, metrics, equity, trades, tradeTotal, tradePage, setTradePage, tradeSide, setTradeSide, tradeSymbol, setTradeSymbol }: {
+function ResultsPage({ runs, activeRun, status, detail, rebalanceSelections, onSelect, onCancel, cancelBusy, chartData, chartMode, onChartMode, metrics, equity, trades, tradeTotal, tradePage, setTradePage, tradeSide, setTradeSide, tradeSymbol, setTradeSymbol, monteCarlo, monteCarloBusy, monteCarloSettings, setMonteCarloSettings, onRunMonteCarlo }: {
   runs: AnyRecord[]; activeRun: number | null; status: string | null; detail: AnyRecord | null;
   rebalanceSelections: Record<string, string[]>; onSelect: (id: number) => void; onCancel: () => void; cancelBusy: boolean;
   chartData: ChartPoint[]; chartMode: 'equity' | 'drawdown'; onChartMode: (mode: 'equity' | 'drawdown') => void;
   metrics: AnyRecord | null; equity: AnyRecord[]; trades: AnyRecord[]; tradeTotal: number; tradePage: number;
   setTradePage: (page: number) => void; tradeSide: string; setTradeSide: (side: string) => void;
   tradeSymbol: string; setTradeSymbol: (symbol: string) => void;
+  monteCarlo: AnyRecord | null; monteCarloBusy: boolean;
+  monteCarloSettings: { simulations: number; horizon_days: number; block_length: number };
+  setMonteCarloSettings: (settings: { simulations: number; horizon_days: number; block_length: number }) => void;
+  onRunMonteCarlo: () => void;
 }) {
   const running = status === 'running' || status === 'queued'
   const selections = Object.entries(rebalanceSelections).sort(([a], [b]) => a.localeCompare(b))
@@ -493,6 +512,28 @@ function ResultsPage({ runs, activeRun, status, detail, rebalanceSelections, onS
       {chartData.length ? <ChartView data={chartData} mode={chartMode} /> : <div className="result-empty"><div className={running ? 'loader-orbit' : 'result-empty-icon'}>{running ? <LoaderCircle size={23} /> : <LineChart size={22} />}</div><strong>{status === 'failed' ? 'No result was saved' : running ? 'Backtest in progress' : 'Your next insight starts here'}</strong><span>{status === 'failed' ? detail?.error_message ?? 'Review the strategy and date range, then retry.' : status === 'cancelled' ? 'This run stopped before saving results.' : 'Choose a run to inspect its performance.'}</span></div>}
       {chartMode === 'equity' && equity.length > 0 && <div className="chart-legend"><span><i className="legend-dot cyan" /> Portfolio</span>{equity.some((row) => row.benchmark_value != null) && <span><i className="legend-dot benchmark" /> Benchmark</span>}</div>}
     </section>
+    {status === 'completed' && <section className="panel monte-carlo-panel">
+      <div className="monte-carlo-heading"><PanelHeading title="Portfolio Monte Carlo" subtitle="Forward return paths sampled from this backtest’s realized daily returns" />
+        <button className="button primary" onClick={onRunMonteCarlo} disabled={monteCarloBusy}>{monteCarloBusy ? <LoaderCircle className="spin" size={15} /> : <Activity size={15} />}{monteCarloBusy ? 'Simulating…' : monteCarlo ? 'Rerun simulation' : 'Run simulation'}</button>
+      </div>
+      <div className="monte-carlo-controls">
+        <NumberField label="SIMULATIONS" min={100} value={monteCarloSettings.simulations} onChange={(simulations) => setMonteCarloSettings({ ...monteCarloSettings, simulations: Math.min(5000, simulations) })} />
+        <NumberField label="HORIZON · TRADING DAYS" min={20} value={monteCarloSettings.horizon_days} onChange={(horizon_days) => setMonteCarloSettings({ ...monteCarloSettings, horizon_days: Math.min(2520, horizon_days) })} />
+        <NumberField label="BLOCK · TRADING DAYS" min={2} value={monteCarloSettings.block_length} onChange={(block_length) => setMonteCarloSettings({ ...monteCarloSettings, block_length: Math.min(252, block_length) })} />
+      </div>
+      {monteCarlo ? <>
+        <div className="mc-legend"><span className="p5">P5</span><span className="p25">P25</span><span className="p50">Median</span><span className="p75">P75</span><span className="p95">P95</span><small>{monteCarlo.simulations.toLocaleString()} paths · {monteCarlo.horizon_days.toLocaleString()} trading days</small></div>
+        <Suspense fallback={<div className="chart-area" />}><MonteCarloChart data={monteCarlo.fan} /></Suspense>
+        <div className="mc-summary-grid">
+          <div><span>5TH PERCENTILE END VALUE</span><strong>₹{Number(monteCarlo.terminal_value_percentiles.p5).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</strong></div>
+          <div><span>MEDIAN END VALUE</span><strong>₹{Number(monteCarlo.terminal_value_percentiles.p50).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</strong></div>
+          <div><span>95TH PERCENTILE END VALUE</span><strong>₹{Number(monteCarlo.terminal_value_percentiles.p95).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</strong></div>
+          <div><span>PROBABILITY OF LOSS</span><strong>{fmtPct(monteCarlo.probability_of_loss)}</strong></div>
+          <div><span>5TH PERCENTILE MAX DRAWDOWN</span><strong className="negative">{fmtPct(monteCarlo.maximum_drawdown_percentiles.p5)}</strong></div>
+        </div>
+        <p className="mc-assumption"><ShieldCheck size={15} /> Circular block bootstrap of realized daily portfolio returns. Blocks preserve short return sequences; the backtest’s transaction costs remain embedded in returns and are not re-estimated. This is a scenario analysis based on historical behavior, not a forecast.</p>
+      </> : <div className="mc-empty"><Activity size={20} /><span>Run a simulation to see portfolio value ranges and drawdown risk.</span></div>}
+    </section>}
     {selections.length > 0 && <section className="panel rebalance-selection-panel"><PanelHeading title="Stocks selected at rebalance" subtitle="Screened candidates and final top-ranked picks" />{selections.map(([day, symbols]) => <div className="rebalance-selection-row" key={day}><strong>{day}</strong><span>{symbols.length ? symbols.join(', ') : 'No stocks qualified; portfolio stayed in cash.'}</span></div>)}</section>}
     {status === 'completed' && <section className="panel trades-panel"><div className="trades-heading"><PanelHeading title="Trade ledger" subtitle={`${tradeTotal.toLocaleString()} saved orders · filter by side or ticker`} /><div className="trade-filters"><select className="text-input" value={tradeSide} onChange={(event) => { setTradeSide(event.target.value); setTradePage(1) }}><option value="ALL">All sides</option><option value="BUY">Buys</option><option value="SELL">Sells</option></select><input className="text-input" value={tradeSymbol} onChange={(event) => setTradeSymbol(event.target.value)} placeholder="Filter ticker" /></div></div><div className="table-scroll"><table><thead><tr><th>DATE</th><th>TICKER</th><th>SIDE</th><th>REASON</th><th>QUANTITY</th><th>PRICE</th><th>COSTS</th><th>REALIZED P&L</th></tr></thead><tbody>{trades.map((trade, index) => <tr key={`${trade.date}-${trade.symbol}-${index}`}><td>{trade.date}</td><td className="mono">{trade.symbol}</td><td className={trade.side === 'BUY' ? 'positive' : 'negative'}>{trade.side}</td><td>{trade.reason.replace(/_/g, ' ')}</td><td>{trade.quantity.toLocaleString('en-IN', { maximumFractionDigits: 3 })}</td><td>₹{trade.reference_price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td><td>₹{trade.total_costs.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td><td>{trade.realized_pnl == null ? '—' : `₹${trade.realized_pnl.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`}</td></tr>)}</tbody></table>{trades.length === 0 && <EmptyRows text="No trades match these filters." />}</div><div className="trade-pagination"><span>Page {tradePage} of {totalTradePages}</span><div><button className="button secondary" disabled={tradePage <= 1} onClick={() => setTradePage(tradePage - 1)}>Previous</button><button className="button secondary" disabled={tradePage >= totalTradePages} onClick={() => setTradePage(tradePage + 1)}>Next</button></div></div></section>}
     <div className="bottom-grid"><section className="panel"><PanelHeading title="Run provenance" subtitle="Saved with this result for reproducibility" />{activeRun && <><div className="details-grid"><span>Run ID</span><strong>#{activeRun}</strong><span>Runtime</span><strong>{detail?.runtime_seconds != null ? formatDuration(detail.runtime_seconds) : '—'}</strong><span>Queue wait</span><strong>{detail?.queue_wait_seconds != null ? formatDuration(detail.queue_wait_seconds) : '—'}</strong><span>Trading days</span><strong>{equity.length.toLocaleString()}</strong><span>Total trades</span><strong>{metrics?.total_trades ?? '—'}</strong><span>Universe version</span><strong>{metadata.universe_version ?? '—'}</strong><span>Strategy fingerprint</span><strong title={metadata.strategy_fingerprint}>{metadata.strategy_fingerprint?.slice(0, 16) ?? '—'}</strong><span>Price dataset</span><strong>{dataset.symbols_with_prices != null ? `${dataset.symbols_with_prices}/${dataset.universe_symbol_count} tickers · ${dataset.price_rows_loaded?.toLocaleString()} bars` : '—'}</strong><span>Data date range</span><strong>{dataset.first_price_date ?? '—'} → {dataset.last_price_date ?? '—'}</strong><span>Engine version</span><strong>{metadata.engine_version ?? '—'}</strong></div><details className="provenance-details"><summary>Saved execution settings</summary><pre>{JSON.stringify(detail?.execution_settings ?? {}, null, 2)}</pre></details><details className="provenance-details"><summary>Saved strategy snapshot</summary><pre>{JSON.stringify(metadata.strategy_snapshot ?? {}, null, 2)}</pre></details></>}</section><section className="method-card"><ShieldCheck size={18} /><strong>Execution assumptions</strong><p>Stored PostgreSQL prices, next-session order fills, saved strategy snapshot, and ranking weights are attached to this run.</p></section></div>
@@ -533,6 +574,7 @@ function ValidationReport({ result }: { result: AnyRecord }) {
   const partitions = Array.isArray(report.partitions) ? report.partitions : []
   return <div className="validation-report">
     {metricCards.length > 0 && <div className="validation-summary-grid">{metricCards.map(([label, value]) => <div className="validation-summary-card" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}
+    {(result.validation_method === 'timeseries_cv' || result.validation_method === 'purged_cv') && folds.length > 0 && <RobustnessFingerprint folds={folds} />}
     {report.interpretation && <div className="validation-interpretation"><ShieldCheck size={16} /><p>{report.interpretation}</p></div>}
     {folds.length > 0 && <div className="validation-table-wrap"><h4>Fold results</h4><div className="table-scroll"><table><thead><tr><th>FOLD</th><th>TEST WINDOW</th><th>TRAIN DAYS</th><th>TEST DAYS</th><th>TEST RETURN</th><th>TEST SHARPE</th><th>MAX DRAWDOWN</th></tr></thead><tbody>{folds.map((fold: AnyRecord, index: number) => { const test = fold.test_metrics ?? fold.oos_metrics ?? {}; const trainCount = fold.train_observations_after_purge ?? fold.train_metrics?.observations ?? '—'; return <tr key={fold.fold ?? index}><td>{fold.fold ?? index + 1}</td><td>{fold.test_start ?? '—'}{fold.test_end ? ` → ${fold.test_end}` : ''}</td><td>{trainCount}</td><td>{fold.test_observations ?? test.observations ?? '—'}</td><td>{fmtPct(test.total_return)}</td><td>{fmtNum(test.sharpe)}</td><td>{fmtPct(test.max_drawdown)}</td></tr> })}</tbody></table></div></div>}
     {splits.length > 0 && <div className="validation-table-wrap"><h4>Purged split results</h4><div className="table-scroll"><table><thead><tr><th>SPLIT</th><th>TEST GROUPS</th><th>TRAIN DAYS AFTER PURGE</th><th>OOS RETURN</th><th>OOS SHARPE</th><th>MAX DRAWDOWN</th></tr></thead><tbody>{splits.map((split: AnyRecord, index: number) => <tr key={index}><td>{index + 1}</td><td>{(split.test_groups ?? []).map((group: number) => group + 1).join(', ') || '—'}</td><td>{split.train_observations_after_purge ?? '—'}</td><td>{fmtPct(split.oos_metrics?.total_return)}</td><td>{fmtNum(split.oos_metrics?.sharpe)}</td><td>{fmtPct(split.oos_metrics?.max_drawdown)}</td></tr>)}</tbody></table></div></div>}
@@ -542,6 +584,31 @@ function ValidationReport({ result }: { result: AnyRecord }) {
     {report.method_note && <p className="validation-method-note">{report.method_note}</p>}
     {metricCards.length === 0 && !folds.length && !splits.length && !points.length && !partitions.length && <EmptyRows text="This analysis returned no reportable metrics." />}
   </div>
+}
+function RobustnessFingerprint({ folds }: { folds: AnyRecord[] }) {
+  const observations = folds.map((fold, index) => ({ label: String(fold.fold ?? index + 1), train: fold.train_metrics?.sharpe, test: (fold.test_metrics ?? fold.oos_metrics)?.sharpe, return: (fold.test_metrics ?? fold.oos_metrics)?.total_return })).filter((fold) => typeof fold.test === 'number')
+  if (!observations.length) return null
+  const sorted = observations.map((fold) => fold.test as number).sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  const median = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+  const positive = observations.filter((fold) => (fold.test as number) > 0).length
+  const rate = positive / observations.length
+  const returns = observations.map((fold) => fold.return).filter((value): value is number => typeof value === 'number').sort((a, b) => a - b)
+  const returnMiddle = Math.floor(returns.length / 2)
+  const medianReturn = returns.length ? returns.length % 2 ? returns[returnMiddle] : (returns[returnMiddle - 1] + returns[returnMiddle]) / 2 : null
+  const trainFolds = observations.filter((fold) => typeof fold.train === 'number')
+  const meanTrain = trainFolds.length ? trainFolds.reduce((sum, fold) => sum + (fold.train as number), 0) / trainFolds.length : null
+  const meanTest = observations.reduce((sum, fold) => sum + (fold.test as number), 0) / observations.length
+  const checks = [
+    { label: 'Consistency', detail: `${positive}/${observations.length} folds have positive test Sharpe`, pass: rate >= .7 },
+    { label: 'Out-of-sample return', detail: medianReturn == null ? 'Return data unavailable' : `Median held-out return ${fmtPct(medianReturn)}`, pass: medianReturn != null && medianReturn > 0 },
+    { label: 'Train-to-test hold', detail: meanTrain == null ? 'Training Sharpe unavailable' : `Mean Sharpe ${meanTrain.toFixed(2)} → ${meanTest.toFixed(2)}`, pass: meanTrain != null && meanTrain > 0 && meanTest >= meanTrain * .5 },
+  ]
+  const passed = checks.filter((check) => check.pass).length
+  const title = observations.length < 3 ? 'Early read' : passed === 3 ? 'Robust across tested folds' : passed === 2 ? 'Promising, with a weak spot' : 'Robustness not established'
+  const tone = observations.length < 3 ? 'limited' : passed === 3 ? 'strong' : passed === 2 ? 'mixed' : 'weak'
+  const maxAbs = Math.max(...observations.map((fold) => Math.abs(fold.test as number)), .25)
+  return <section className={`robustness-fingerprint ${tone}`} aria-label="Cross-validation robustness fingerprint"><div className="fingerprint-heading"><div><span className="fingerprint-kicker">OUT-OF-SAMPLE EVIDENCE</span><h4>Robustness fingerprint</h4><p>Each tile is one held-out fold. Color shows whether its Sharpe was positive; height shows its magnitude.</p></div><strong className="fingerprint-verdict">{title}</strong></div><div className="fingerprint-checks">{checks.map((check) => <div className={check.pass ? 'check-pass' : 'check-review'} key={check.label}><span>{check.pass ? '✓' : '•'}</span><div><strong>{check.label}</strong><small>{check.detail}</small></div><b>{check.pass ? 'PASS' : 'REVIEW'}</b></div>)}</div><div className="fingerprint-metrics"><div><span>MEDIAN TEST SHARPE</span><strong>{median.toFixed(2)}</strong></div><div><span>MEDIAN TEST RETURN</span><strong>{medianReturn == null ? '—' : fmtPct(medianReturn)}</strong></div><div><span>CHECKS PASSED</span><strong>{passed}/3</strong></div></div><div className="fingerprint-strip" role="img" aria-label={`${positive} of ${observations.length} folds had positive out-of-sample Sharpe`}>{observations.map((fold) => <div className={`fingerprint-fold ${(fold.test as number) > 0 ? 'positive' : 'negative'}`} key={fold.label} title={`Fold ${fold.label}: OOS Sharpe ${(fold.test as number).toFixed(2)}${typeof fold.return === 'number' ? ` · Return ${(fold.return * 100).toFixed(1)}%` : ''}`}><span>{fold.label}</span><i style={{ height: `${Math.max(10, Math.abs(fold.test as number) / maxAbs * 100)}%` }} /></div>)}</div><p className="fingerprint-caveat">“Robust” requires at least three folds and all checks: 70% positive test Sharpe, positive median held-out return, and mean test Sharpe retaining at least half of a positive mean training Sharpe. This heuristic is not a guarantee of future returns.</p></section>
 }
 function fmtPct(value: unknown) { return typeof value === 'number' ? `${(value * 100).toFixed(2)}%` : '—' }
 function fmtNum(value: unknown) { return typeof value === 'number' ? value.toFixed(2) : '—' }

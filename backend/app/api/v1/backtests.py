@@ -8,8 +8,9 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_db
 from app.models import (BacktestMetric, BacktestRun, DailyPortfolioReturn, HistoricalPrice,
                         IndexConstituent, PortfolioPosition, Security, Strategy, Trade)
-from app.schemas.backtest import BacktestPreflightRequest, BacktestRequest
+from app.schemas.backtest import BacktestPreflightRequest, BacktestRequest, MonteCarloRequest
 from app.schemas.strategy import StrategyDefinition
+from app.research.monte_carlo import block_bootstrap_projection
 from app.services.universe_service import resolve_universe
 
 router = APIRouter(prefix="/api/v1/backtests", tags=["backtests"])
@@ -249,6 +250,34 @@ def get_metrics(run_id: int, db: Session = Depends(get_db)) -> dict:
     if metric is None:
         return {}
     return _metric_dict(metric)
+
+
+@router.post("/{run_id}/monte-carlo")
+def monte_carlo(run_id: int, payload: MonteCarloRequest, db: Session = Depends(get_db)) -> dict:
+    run = _get_run(db, run_id)
+    if run.status != "completed":
+        raise HTTPException(409, "Monte Carlo is available after a backtest completes")
+    rows = db.execute(
+        select(DailyPortfolioReturn.portfolio_return, DailyPortfolioReturn.portfolio_value)
+        .where(DailyPortfolioReturn.backtest_run_id == run_id)
+        .order_by(DailyPortfolioReturn.date)
+    ).all()
+    if len(rows) < 2:
+        raise HTTPException(422, "At least two saved daily returns are required")
+    history = [float(row.portfolio_return) for row in rows]
+    block_length = min(payload.block_length or 20, len(history))
+    try:
+        result = block_bootstrap_projection(
+            history,
+            float(rows[-1].portfolio_value),
+            simulations=payload.simulations,
+            horizon_days=payload.horizon_days,
+            block_length=block_length,
+            seed=payload.seed,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"backtest_run_id": run_id, **result}
 
 
 @router.get("/{run_id}/equity-curve")

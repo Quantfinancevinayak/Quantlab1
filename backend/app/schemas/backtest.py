@@ -62,6 +62,14 @@ class BacktestPreflightRequest(BaseModel):
         return self
 
 
+class MonteCarloRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    simulations: int = Field(default=5000, ge=100, le=5000)
+    horizon_days: int = Field(default=1260, ge=20, le=2520)
+    block_length: int | None = Field(default=None, ge=2, le=252)
+    seed: int | None = Field(default=None, ge=0, le=2**32 - 1)
+
+
 class BacktestRunResponse(BaseModel):
     backtest_run_id: int
     status: str

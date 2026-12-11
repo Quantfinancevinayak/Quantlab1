@@ -50,4 +50,10 @@ Historical price reads in backtests remain bounded to the requested date range p
 
 Before a run is queued, `/api/v1/backtests/preflight` reports stored ticker coverage, date spans, benchmark availability, quality warnings, and an approximate runtime range. Completed runs preserve a strategy snapshot and fingerprint, universe version, engine version, and a summary of the price data used so results can be reproduced and compared later.
 
+## Portfolio Monte Carlo
+
+The Backtest Results page can run a forward scenario analysis from a completed run. It defaults to 5,000 paths, a 1,260-trading-day (five-year) horizon, and 20-day circular blocks; the horizon can be set up to 2,520 trading days. The block bootstrap samples saved daily portfolio returns in contiguous blocks. Trading costs are already embedded in these returns. Results include terminal-value percentiles, loss probability, and maximum-drawdown percentiles. These are historical scenarios, not forecasts.
+
+Time Series Split and Purged K-Fold reports include a robustness fingerprint: fold consistency, median out-of-sample return, and training-to-test Sharpe retention. “Robust across tested folds” is a heuristic requiring at least three folds and all three checks to pass; it is not a guarantee of future performance.
+
 Market ingestion is independent from backtesting. Readiness checks execute `SELECT 1` against PostgreSQL. Price reads are centralized in `PriceRepository`, and the price table's unique constraint on `(security_id, date)` supports idempotent upserts.
